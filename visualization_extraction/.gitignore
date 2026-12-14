@@ -1,0 +1,26 @@
+# Track only the empty input locations. Leave application material local.
+/input/*
+!/input/original/
+!/input/extracted/
+!/input/evidence/
+/input/*/*
+!/input/*/.gitkeep
+/output/
+/review/
+/brief.md
+
+# Python, editor and environment files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
