@@ -289,3 +289,11 @@ When another session is needed, leave a concise handoff in the conversation or a
 - [ ] Where applicable, service call sequences, mutations, ID versus label changes, incompatible prior snapshots and missed versus intentional no-update branches have executable evidence.
 
 Report **what matched, across which cases and environments, and what remains unverified**. Finite tests provide evidence for the cases exercised. They cannot establish universal equivalence for all possible inputs. If a baseline or real Dash environment is missing, name the gap and leave the corresponding acceptance item open.
+
+## 10. Hand off to an independent reviewer
+
+End the extraction with a short block the owner can copy into a new session. Include source revision or hashes, callback and generated entry points, approved mapping and behavior changes, dependency and fixture locations, runtime and commands. Keep conclusions and test outcomes in the verification report, separate from this block.
+
+Direct the owner to [REVIEW.md](REVIEW.md). The owner starts a fresh session and chooses its model and effort. Do not launch the review from the extraction session. Keep both versions available unchanged until the review finishes. Record subsequent fixes separately so the owner can reproduce the original finding and verify the correction.
+
+Outside the neutral handoff, disclose every unresolved doubt to the owner in chat and in the verification report, however small. Give its location, possible effect and exact manual check. The independent reviewer must reconcile these items with their own findings when reading the report last. Any open item blocks a pass.

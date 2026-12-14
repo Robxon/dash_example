@@ -94,7 +94,17 @@ Deliver the engine, adapter, runnable example with inputs, field mapping,
 generated JSON, tests and verification report. Include commands, pass/fail
 counts, skipped checks and reasons, unresolved differences, a side-by-side
 code map and integration instructions. Leave the live app unchanged.
+Finish with a short handoff listing the original and generated paths,
+target callback, owner-approved decisions and runtime. Point me to
+REVIEW.md so I can start the independent review myself. Do not launch it.
+Separately, tell me about every unresolved doubt, however small, with
+its location and a specific check. Keep these out of the neutral handoff
+so the independent reviewer can establish expectations first.
 ```
+
+## After generation, start a new chat
+
+Open [REVIEW.md](REVIEW.md) and paste its prompt into a **fresh session** with access to the same files. Transfer the paths and approved decisions from the handoff. Leave the extraction agent's verdict and test results for the reviewer to inspect after its own comparison. The review writes to `review/` and leaves `input/` and `output/` unchanged.
 
 ## Optional settings
 

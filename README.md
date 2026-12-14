@@ -4,7 +4,7 @@ Turn a calculation-heavy Plotly Dash callback into a reusable Python function an
 
 This repository is a **workflow for a coding agent**. You provide a callback, review the proposed mapping and run the generated tests. There is no converter package to install.
 
-**[Copy the agent prompt](PROMPT.md)** · [Read the v3.1 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+**[Copy the extraction prompt](PROMPT.md)** · **[Copy the independent review prompt](REVIEW.md)** · [Read the v3.1 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
 
 ## Quick start
 
@@ -12,11 +12,20 @@ This repository is a **workflow for a coding agent**. You provide a callback, re
 2. Put a **copy** of your callback file at `input/callbacks.py`. That is enough to start. If available, add helper modules, a layout, a dependency file or a sanitized example run. Keep package directories intact.
 3. Open [PROMPT.md](PROMPT.md). Copy the first block into your agent, fill in the callback name and change any defaults you need. If the file contains only one callback, the agent can identify it.
 4. Review the plan. Check the target function, store ID, column names, previous-state behavior and test cases. Then send the approval prompt in the same file.
-5. Inspect the generated files in `output/`. Compare the old and new results before switching registrations in your application.
+5. After generation, **open a new chat** in the same private workspace. Paste the prompt from [REVIEW.md](REVIEW.md). Give the reviewer the approved decisions and access to `input/` and `output/`. Leave the first agent's conclusions out of the message.
+6. Read **Manual checks required** in the reviewer's reply and `review/<run>/report.md`. Resolve every open item and confirmed defect before switching registrations. After corrections, rerun the independent checks.
 
 > **Keep application code local.** Use the input folder on your computer. Do not upload proprietary callbacks to a public fork or paste secrets into a prompt. Git ignores input files and the default output directory. That does not restrict what an agent can read, undo an existing commit or make a custom output path private. Give the agent access only to files you are authorized to share.
 
 If your agent works from a remote checkout, ignored local files will not be there. Provide them through your approved private workspace or attachment mechanism.
+
+## Why use a separate session?
+
+An extraction and its tests can share the same mistaken assumption. The reviewer first records expected behavior from the legacy callback, then compares both directions of the code change and runs independent cases. It reads the generated tests and claims last. It also checks that a deliberate small error in a disposable copy actually fails a test.
+
+The reviewer leaves the original and generated files alone. Each run gets a new folder under `review/`, which Git ignores by default.
+
+**Even one unresolved doubt blocks a pass.** The reviewer lists every open question directly in chat with an ID, location and specific manual check. A confirmed violation means **FAIL**. Any remaining uncertainty without a confirmed violation means **INCONCLUSIVE**, even if every test passed. **PASS for tested scope** requires all applicable checks to pass and every concern to be resolved with evidence. No finite suite guarantees correctness for every possible input.
 
 ## What changes
 

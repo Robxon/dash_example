@@ -2,6 +2,7 @@
 /input/*
 !/input/.gitkeep
 /output/
+/review/
 /brief.md
 
 # Local Python and editor state
