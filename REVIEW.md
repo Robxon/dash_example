@@ -33,6 +33,11 @@ the source and approved decisions. Inspect the candidate next. Read its
 tests and verification claims last. Do not rely on the first agent's
 conclusions or use its result builder to compute expected answers.
 
+Derive all trigger paths from the original before consulting any generated
+trigger_mapping.md. Test the same values with different events, including
+the public Python arguments and real Dash dispatch. Every unverified
+trigger path blocks a pass.
+
 Keep input, output, templates and the live application unchanged. Write
 only inside a fresh review subfolder. Do not fix, publish, commit or push.
 Run every safe applicable check, even when some dependencies are absent.
@@ -72,6 +77,7 @@ Before opening the generated directory, read the original callback, available he
 
 - Source paths, revision and file hashes, including ignored files used as evidence. Note whether the original revision can be independently verified.
 - Ordered Inputs, States and Outputs, trigger context, callback options, early returns, errors, side effects, store lifetime and readers. Distinguish a cleared result from a retained one.
+- Independently list every context read, including aliases and helper calls. For each event, record the exact ID or property, branch priority, helper calls and expected store action. Include initial suppression, simultaneous events and pattern IDs where relevant. Derive this list before reading the generated mapping.
 - Numbered calculation blocks, including formulas inside plots or formatting, intermediate table writes later read by other rows, carry-forward values and external calls. Record each branch condition and where its result is consumed.
 - Expected mapping, independently derived reference values, comparison rules and a case list. Include a held-out case for each risky dependency or branch you identify. Record any assumptions.
 
@@ -91,6 +97,7 @@ Check these details side by side.
 - **Helper usage.** Import path and alias, object loader, method receiver, positional and keyword arguments, omitted defaults, call order and count, skipped calls, mutations, aliasing and errors. Check for invented APIs, replacement formulas and hidden dependencies on the old callback.
 - **Structure.** Record avoidable renaming, reordered blocks and rewrites that make side-by-side review harder. Separate readability concerns from proven behavior changes. A textual diff or syntax-tree comparison can help locate changes. Neither establishes equivalence.
 - **Dash and JSON.** Compare dependency order, grouping, IDs, properties, options and trigger-only controls. Verify the adapter writes exactly one approved Store property. Trace every retained field to a source value. Check that removing charts, labels and tables preserved their calculations and any necessary feedback.
+- **Trigger interface.** For context-dependent code, reconcile `trigger_mapping.md` with the independent list in both directions. Check that the ordinary caller can pass the exact component ID as a required keyword when sufficient. Verify property distinctions, structured IDs, initial truthiness, event order and simultaneous triggers survive where used. Flag guessed defaults, renamed modes, lost context or hidden Dash dependencies. Check that the original callback did not gain a new Input or State.
 
 For example, if `qty >= limit` became `qty > limit`, test exactly at the limit and on both sides. If a helper now receives `mode="auto"` where the original omitted it, record the call difference even if today's return values agree.
 
@@ -103,6 +110,7 @@ Build your own checks under the review folder. Compute expected results from the
 | Check | Evidence to collect |
 | --- | --- |
 | Baseline and branches | Default case, each reachable mode and early return, threshold values, zero and empty inputs, rounding ties, invalid edits and seeded variations. Record the seed and uncovered branches. |
+| Trigger replay | Hold all ordinary values and prior state fixed. Vary only the event. Compare original and adapter dispatch with the equivalent standalone call for each path. Check values, skipped helpers and write, clear or retain decisions. Test omission versus explicit initial values, repeated events, same-component properties, simultaneous changes and unknown IDs as applicable. |
 | Table dependencies | Change one cell. Verify affected and unaffected rows, other tables, totals, later periods and chart-only values. Test reordered rows, labels versus IDs and duplicate keys where applicable. |
 | Raw JSON | Check exact outer columns and flat inner keys, scalar types, values, missing fields, extras and meaningful ordering before normalization. Distinguish false, zero, null and absent. Require strict JSON round-trip and independently reconcile totals. |
 | Helpers and mutations | Trace argument values before calls, identity relationships, call sequence, returned values, mutations and exceptions. Compare the actual objects passed in with pre-call copies on success and rejection. Preserve intended mutations. |
@@ -113,6 +121,8 @@ Build your own checks under the review folder. Compute expected results from the
 When helpers are absent, compare the visible call sites and use supplied transcripts when possible. Isolated synthetic replies can exercise control flow and mutations. Keep them out of production code. Identify exactly which real provider results remain unknown. Do not invent missing provider behavior, relax comparisons or mark missing tests as passing.
 
 **Prove that the checks can fail.** In a disposable copy, introduce one plausible small regression in a covered calculation, such as a changed boundary, rounding step or helper argument. Run the same case before and after the change. Verify the check fails for the intended reason and passes again with the original candidate. A syntax error or import failure does not count. Also test a corrupted result field, unintended input mutation and broken prior-state comparison where applicable. Record undetected changes as test gaps. Keep deliberate failures separate from candidate failures.
+
+For context-dependent callbacks, deliberately misroute one event in a disposable copy. Verify a branch-specific check detects it. Record every missing mapping, untested path or blocked dispatch check in **Manual checks required**. Passing the ordinary numerical cases cannot close these items.
 
 ### 4. Check the first session's claims last
 

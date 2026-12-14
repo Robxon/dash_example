@@ -21,11 +21,12 @@ Column source and labels  = auto (propose the authoritative table and exact disp
 Parameter naming          = propose stable unique names
 Run-wide values           = propose locations inside approved columns
 Special modes / overrides = auto
+Trigger handling          = auto (prefer triggered_id when sufficient)
 Other constraints         = none
 Session budget            = current session only, no delegation
 
 TASK
-Read Dash-Callback-Extraction-v3.md (v3.1) in this repository. Apply it to the
+Read Dash-Callback-Extraction-v3.md (v3.2) in this repository. Apply it to the
 settings above. Start with a read-only plan. Use the supplied settings
 instead of asking me to repeat them. Resolve auto fields from the files.
 Ask when a material choice remains ambiguous. If I allow extra sessions,
@@ -39,6 +40,15 @@ store's data property. Return a JSON-compatible dictionary with the
 original calculation column names as outer keys and flat parameter-value
 pairs inside each column. Do not double-encode it or build charts, HTML,
 output DataTables or CSV files.
+
+Trace ctx and callback_context reads, including those in helpers. If the
+ID suffices, use a required keyword-only triggered_id in the engine.
+The adapter passes the exact original ID. Scripts can supply the same
+string, such as triggered_id="calculate-button". Preserve the original
+initial value, property names, structured IDs, event order and multiple
+triggers whenever needed. Never guess a trigger or require Dash in the
+engine. Keep the original callback signature and dependencies unchanged.
+Propose the trigger mapping and script examples during planning.
 
 Keep the calculation body easy to compare with the original. Preserve
 statement order, variable names, loops, helper calls, mutations, rounding
@@ -76,6 +86,13 @@ Run the applicable tests in the guide. Compare raw keys, types, values,
 trigger behavior, external call order and mutations. Check the actual
 arguments passed to each call. Prove the check catches a deliberate
 unexpected edit to a nested input in a disposable test.
+
+For context-dependent callbacks, deliver trigger_mapping.md beside the
+engine with runnable calls, branch rules, store decisions and test IDs.
+Replay identical ordinary arguments with different trigger facts through
+the original, adapter and standalone function. Cover every trigger path
+and check which helpers run or are skipped. Verify that deliberately
+misrouting a trigger fails a test. Report any unverified path to me.
 
 Where prior state matters, replay each implementation's own full history.
 Use original outputs as the reference. Cover an edit, repeat, invalid

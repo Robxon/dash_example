@@ -4,14 +4,14 @@ Turn a calculation-heavy Plotly Dash callback into a reusable Python function an
 
 This repository is a **workflow for a coding agent**. You provide a callback, review the proposed mapping and run the generated tests. There is no converter package to install.
 
-**[Copy the extraction prompt](PROMPT.md)** · **[Copy the independent review prompt](REVIEW.md)** · [Read the v3.1 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+**[Copy the extraction prompt](PROMPT.md)** · **[Copy the independent review prompt](REVIEW.md)** · [Read the v3.2 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
 
 ## Quick start
 
 1. Download or clone this repository into a local workspace. Use a fresh copy or a separate output directory for each application.
 2. Put a **copy** of your callback file at `input/callbacks.py`. That is enough to start. If available, add helper modules, a layout, a dependency file or a sanitized example run. Keep package directories intact.
 3. Open [PROMPT.md](PROMPT.md). Copy the first block into your agent, fill in the callback name and change any defaults you need. If the file contains only one callback, the agent can identify it.
-4. Review the plan. Check the target function, store ID, column names, previous-state behavior and test cases. Then send the approval prompt in the same file.
+4. Review the plan. Check the target function, store ID, column names, trigger mapping, previous-state behavior and test cases. Then send the approval prompt in the same file.
 5. After generation, **open a new chat** in the same private workspace. Paste the prompt from [REVIEW.md](REVIEW.md). Give the reviewer the approved decisions and access to `input/` and `output/`. Leave the first agent's conclusions out of the message.
 6. Read **Manual checks required** in the reviewer's reply and `review/<run>/report.md`. Resolve every open item and confirmed defect before switching registrations. After corrections, rerun the independent checks.
 
@@ -48,6 +48,20 @@ Suppose the displayed columns are **April** and **May**. Each column has orders 
 ```
 
 In Python, `result["May"]["rush_orders"]` returns `9`. Return the dictionary directly from the adapter. Dash performs the JSON serialization. Decide where run-wide values belong during planning. If labels can change, keep stable IDs inside the result for use on the next call.
+
+### Calling a function that depends on Dash context
+
+When the callback branches on `ctx.triggered_id`, a script can pass the exact component ID. In the [guide's example](Dash-Callback-Extraction-v3.md), clicking the button applies a manual adjustment. Editing the table leaves it out.
+
+```python
+from engine import calculate
+
+rows = [{"quantity": 10}]
+clicked = calculate(rows, 3, triggered_id="calculate-button")  # 13 orders
+edited = calculate(rows, 3, triggered_id="orders-table")      # 10 orders
+```
+
+In Dash, the adapter supplies the trigger automatically. For a script, use the signature and examples in the generated `output/trigger_mapping.md` (or your chosen output folder). Pass an explicit `None` only if it represents the original no-trigger case. A string alone cannot distinguish multiple properties on one component. The agent preserves additional event details when needed. A callback that ignores context needs no new argument.
 
 ### Only have callbacks.py?
 

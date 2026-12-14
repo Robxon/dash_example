@@ -1,10 +1,10 @@
-# Extract a reusable calculation engine from a legacy Dash callback · v3.1
+# Extract a reusable calculation engine from a legacy Dash callback · v3.2
 
 Use this brief for one application and one calculation callback at a time. If several applications are in scope, give each its own discovery notes, baseline, result mapping and acceptance decision. Start in **planning mode**. The first deliverable is an evidence-based conversion plan.
 
 **Acceptance rule.** During planning, specify the executable checks in sections 5 and 7. During implementation, supply each applicable check and its result. Mark blocked checks as unverified. A test of selected totals cannot establish full parity. Report numerical agreement, wire-format compatibility, stateful behavior and real Dash integration separately.
 
-**New in v3.1.** Generate the example from an actual call, test incomplete prior snapshots, prove the tests detect unintended input changes and isolate simulated dependencies. Section 7D specifies the evidence to include in the verification report.
+**New in v3.2.** When a calculation depends on Dash context, pass the trigger explicitly to the Python function. Section 6 shows the interface and the required `trigger_mapping.md`. Section 7 covers replay and verification.
 
 ## 1. First message to the owner
 
@@ -31,6 +31,7 @@ The owner wants to keep the current controls and use the same calculation code f
 2. A thin replacement callback with **the same Inputs and States** and exactly **one Output**, the approved `dcc.Store.data`.
 3. One complete JSON-compatible result dictionary. Its outer keys are the original calculation column names. Each inner dictionary maps parameter names to calculated values.
 4. An auditable comparison with the original implementation, including executable tests and a record of what was actually verified.
+5. For context-dependent callbacks, a `trigger_mapping.md` in the agreed output directory with exact Python arguments, branch behavior and test evidence.
 
 The engine returns data in memory. Keep file I/O, CSV export, new visualizations, output table components, CSS, HTML and presentation callbacks outside this task. Retain the editable input components and any internal records needed for the calculations. Serialize to JSON text only at a boundary that requires text. Return the dictionary directly to Dash.
 
@@ -44,6 +45,7 @@ Fill from the repository and owner-provided evidence. Ask only for unresolved fa
 | --- | --- |
 | Source | <project root>, <branch/commit or snapshot>, <local changes to preserve> |
 | Registration | <entry point>, <callback module and function>, <layout or page>, <registration mechanism> |
+| Trigger behavior | <context reads and aliases>, <initial behavior>, <component IDs and properties>, <simultaneous events>, <required Python arguments> |
 | Runtime | <Python and dependency versions>, <environment>, <existing run/test commands> |
 | Existing data | <store IDs>, <object class and serializer>, <sample inputs>, <authorized test data> |
 | Scope | <target callback>, <related writers/readers>, <other callbacks to leave alone> |
@@ -153,25 +155,69 @@ Keep the access pattern `result[column_name][parameter_name]`. Merge parameters 
 
 Preserve source-level structure even when a shorter equivalent is obvious. Keep explicit loops rather than replacing them with comprehensions or aggregate helpers during extraction. Where an edit is unavoidable, document the dependency it removes. Compare old/new argument handling, including schema validation and type coercion. New restrictions on formerly accepted data require an explicit compatibility decision.
 
-Illustrative end state for a simple positional callback. Adapt it to the actual decorator and signature. Keep Dash imports out of the engine.
+### Pass trigger information explicitly
+
+Trace every read of `ctx`, `dash.callback_context` and their aliases, including reads inside helpers. Check whether each read affects arithmetic, validation, side effects, branch selection or whether a result is written. If a helper still needs live Dash context, document the dependency and obtain a decision before changing its interface. Never claim that path is standalone while the dependency remains.
+
+Use the smallest representation that preserves the source behavior. If no trigger facts affect the result or execution, keep the engine signature free of unused context arguments. Otherwise use required keyword-only parameters. The adapter reads the live context and forwards ordinary Python data. The registered callback keeps its original signature, Inputs and States. Do not register an extra Input or State for context, pass the live context object into the engine or add trigger metadata to the JSON without approval.
+
+| What the original uses | Engine argument and adapter behavior |
+| --- | --- |
+| `ctx.triggered_id` with simple IDs | Use `triggered_id` with the exact component ID string. Pass `None` explicitly when that is the original no-trigger value. |
+| A pattern-matching ID | Keep the structured ID, including key and value types. Preserve how its fields are accessed. Do not stringify it. |
+| `ctx.triggered[0]["prop_id"].split(".")[0]` or a similar legacy expression | Preserve the exact expression, guards and empty-trigger behavior. Pass the derived value as `triggered_id` if sufficient. Prove equivalence before replacing the expression with a newer API. |
+| A specific property, such as `ctx.triggered[0]["prop_id"]` | Pass the exact property-qualified string as `triggered_prop_id` when sufficient. Two properties of one component can select different paths. |
+| `ctx.triggered_prop_ids` | Pass `triggered_prop_ids` with all property keys and corresponding component IDs. Preserve iteration order and the original priority rules. |
+| `ctx.triggered`, event values, grouping or other context | Preserve all facts actually read, including order, values, truthiness and absence. For example, an initially falsy event list can still support indexing. If needed, pass an explicit flag as well as the events. Test the conversion. |
+
+Keep the original branch order and comparisons in the engine. A callback that intentionally reads only the first trigger must keep doing so. Never infer the cause from a nonzero click count, changed values or the order of declared Inputs. Never substitute invented modes or a default button. Distinguish an omitted keyword from explicitly supplying the initial value. Preserve unexpected-event behavior and translate skips to `PreventUpdate` or `no_update` at the Dash boundary as appropriate. Do not turn a skipped write into a JSON null.
+
+### Example with a single component ID
+
+This illustrative calculation adds a manual adjustment only on a button click. Keep the actual application's logic and IDs when extracting. Here the click count itself does not affect the calculation.
+
+```python
+# engine.py
+def calculate(orders, adjustment, *, triggered_id):
+    total = sum(row["quantity"] for row in orders)
+    if triggered_id == "calculate-button":
+        total += adjustment
+    return {"April": {"orders": total}}
+```
 
 ```python
 # callbacks.py
+from dash import Input, Output, State, callback, ctx
+from engine import calculate
+
+
 @callback(
     Output("results-store", "data"),
-    Input("project-store", "data"),
-    Input("calculate", "n_clicks"),
-    State("assumptions", "data"),
+    Input("orders-table", "data"),
+    Input("calculate-button", "n_clicks"),
+    State("adjustment", "value"),
 )
-def calculate_callback(project_data, n_clicks, assumptions):
-    return calculate(project_data=project_data, assumptions=assumptions)
-
-# An ordinary Python caller uses the same engine.
-result = calculate(project_data=project_data, assumptions=assumptions)
-value = result["Scenario_A"]["actual_production"]
+def calculate_callback(orders, n_clicks, adjustment):
+    return calculate(orders, adjustment, triggered_id=ctx.triggered_id)
 ```
 
-This example assumes click count only causes execution. Never use global Dash context inside the standalone function. If multiple callers require trigger-dependent behavior, document and test the explicit context argument.
+```python
+# example.py, run without Dash
+from engine import calculate
+
+rows = [{"quantity": 10}]
+assert calculate(rows, 3, triggered_id="calculate-button") == {"April": {"orders": 13}}
+assert calculate(rows, 3, triggered_id="orders-table") == {"April": {"orders": 10}}
+assert calculate(rows, 3, triggered_id=None) == {"April": {"orders": 10}}
+```
+
+### Required trigger mapping for context-dependent callbacks
+
+Propose the mapping in the plan. After approval, create `trigger_mapping.md` beside the engine. Include the exact signature, runnable Python calls with sanitized inputs and every reachable trigger path. Include initial execution or its suppression, repeated and unexpected triggers, combinations and precedence where applicable. Explain how scripts supply any required prior state. Reference original and extracted lines, supporting tests and unresolved questions. Adapt this illustrative row.
+
+| Dash event | Python keyword values | Branch and calculation scope | Prior state and helper calls | Store action | Source, candidate and case ID |
+| --- | --- | --- | --- | --- | --- |
+| `calculate-button.n_clicks` | `triggered_id="calculate-button"` | Sum orders and add adjustment | No prior result or external calls | Write new snapshot | <locations and test ID> |
 
 ## 7. Design independent tests for one-to-one behavior
 
@@ -221,7 +267,11 @@ for event in [load, edit_one_cell, repeat, invalid, repair, change_scope]:
 
 Choose an edit that makes the comparison nonzero. Assert its exact sign and magnitude, then assert zero on repeat. Verify that invalid input preserves the last valid snapshot when required, that repair compares with that snapshot, and that changing an incompatible scope resets comparison. Test a genuine old-format snapshot separately for migration. Include a negative control that removes or corrupts the prior-state comparison and demonstrate that the test fails. If the app has no feedback state, document the evidence and omit this check.
 
-Replay the actual registered adapter with trigger metadata as well as the standalone function. For a partial recalculation, invalidate an input that should be ignored on this path and verify both that the operation succeeds and that the skipped external calls never occur. Test a simultaneous trigger that switches to full recalculation. For a UI-only event, record whether the original store stayed unchanged. Explain how any focus-dependent result remains tied to the last calculation. Test a previous snapshot from a different scope with optional values absent. A catch-all no-update response is a failure whenever the original wrote a fresh result.
+**Mandatory trigger replay when context matters.** Hold all ordinary Inputs, States and history constant. Vary only the event. Compare original Dash dispatch, the adapter and the public Python function using the equivalent explicit arguments. Check each mapped branch, called and skipped helpers, exact values and write, clear or retain decisions. Equal results can be correct if the original paths agree. Include an omitted-keyword test and an explicit initial-value test where applicable. Test initial suppression separately from invoking a function with no trigger.
+
+Exercise every relevant component and property, repeated events, simultaneous changes in relevant orders, pattern IDs and unexpected events where applicable. For partial recalculation, invalidate a value the branch should ignore and confirm the original behavior. Check whether a simultaneous event forces full recalculation. For UI-only events, verify retention and any focus-dependent values. Test a previous snapshot from a different scope with optional values absent. A catch-all no-update response fails whenever the original wrote a fresh result.
+
+Check real dispatch with the correct changed properties. If that is blocked, run isolated checks and flag the missing evidence. In a disposable copy, misroute a trigger and prove the test catches the change. Every unverified trigger path is an open review item.
 
 1. **Differential tests.** Give the old and new implementations independent copies of identical starting data. Reset mutable objects, caches, clocks and random sources consistently. Compare every mapped value, including totals, hidden series, overrides and previously retained fields. Exercise complete interaction sequences with each implementation consuming its own previous state.
 2. **Exact comparisons.** Compare complete key sets in both directions, types, units, shapes, missingness and raw values. In Python, check types explicitly because `True == 1`. Check order separately where it has meaning. Default to exact equality. Do not mask discrepancies by rounding, formatting, sorting or applying a tolerance. Any necessary tolerance needs an owner-approved field-specific reason and must be reported as an exception to exact parity.
@@ -265,7 +315,7 @@ Afterward, start a fresh interpreter in the documented deployment environment. I
 Before implementation, present a plan grounded in the actual files. Include:
 
 1. Target callback, source revision, input and state inventory, dependencies, and affected downstream readers.
-2. Proposed engine signature, standalone call, adapter declaration, store choice and an example JSON result using real application names.
+2. Proposed engine signature, standalone call, adapter declaration, trigger mapping when applicable, store choice and an example JSON result using real application names.
 3. Result mapping, including every retained calculation, each presentation-only omission and any unresolved collision or missing input.
 4. Ordered change list by file, side-by-side review strategy, isolation of the old callback for comparison and rollback method.
 5. Test matrix, source of independent expected results, proposed example command and inputs, prior-state decisions, mutation checks, import isolation, required environment and acceptance gates.
@@ -277,6 +327,7 @@ When another session is needed, leave a concise handoff in the conversation or a
 
 - [ ] One ordinary Python function returns the agreed column → parameter → value dictionary. A standalone example works with representative inputs.
 - [ ] Original Inputs and States are preserved. The replacement callback writes only the intended `dcc.Store.data`. Removed UI behavior and affected consumers are documented.
+- [ ] Where context matters, `trigger_mapping.md` covers every path. Explicit trigger arguments reproduce original decisions in standalone and registered calls. Any unverified branch is reported directly to the owner.
 - [ ] Every original calculation has a mapped result or an explicit, reviewed reason for omission. No collisions or silent data loss remain.
 - [ ] Reviewers can locate corresponding blocks and see why each meaningful change was necessary.
 - [ ] Baseline, differential, boundary, stateful, serialization and applicable Dash integration tests have recorded results. The owner can reproduce them.
