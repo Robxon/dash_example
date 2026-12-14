@@ -25,7 +25,7 @@ Other constraints         = none
 Session budget            = current session only, no delegation
 
 TASK
-Read Dash-Callback-Extraction-v3.md in this repository. Apply it to the
+Read Dash-Callback-Extraction-v3.md (v3.1) in this repository. Apply it to the
 settings above. Start with a read-only plan. Use the supplied settings
 instead of asking me to repeat them. Resolve auto fields from the files.
 Ask when a material choice remains ambiguous. If I allow extra sessions,
@@ -56,8 +56,10 @@ agreed output directory after approval. Do not overwrite an existing
 conversion or publish, commit or push application material.
 
 In your plan, show the proposed signature, registration, mapping and
-small output example. Identify consumers of removed outputs, old-state
-compatibility, test evidence, unverified dependencies and any blockers.
+small illustrative example. Identify consumers of removed outputs and
+the expected action for each supported prior store format, including
+incomplete snapshots. List the independent baseline, the command that
+will generate the example JSON, unverified dependencies and any blockers.
 Wait for me to approve the plan before changing files.
 ```
 
@@ -71,14 +73,25 @@ the agreed output directory and session budget. Preserve the original
 files and keep the provider calls intact.
 
 Run the applicable tests in the guide. Compare raw keys, types, values,
-trigger behavior, external call order and mutations. Where prior state
-matters, pass the entire JSON result directly into the next call and
-test invalid input, recovery and a repeat. Distinguish mocked checks
-from real Dash and provider tests. If an interpreter launcher fails,
+trigger behavior, external call order and mutations. Check the actual
+arguments passed to each call. Prove the check catches a deliberate
+unexpected edit to a nested input in a disposable test.
+
+Where prior state matters, replay each implementation's own full history.
+Use original outputs as the reference. Cover an edit, repeat, invalid
+input, recovery and scope changes. For each supported store format, test
+missing, null and wrong-type fields. Assert both the write or retention
+decision and the resulting values.
+
+Generate example JSON by running the public function on sanitized inputs.
+Reproduce it with the documented command and compare it with the approved
+contract and independent baseline. Isolate doubles and run a fresh Python
+process afterward with real dependencies when available. Label synthetic
+results and report blocked checks. If an interpreter launcher fails,
 check for another installed compatible interpreter.
 
-Deliver the engine, adapter, standalone example, field mapping, example
-JSON, tests and verification report. Include exact commands, pass/fail
+Deliver the engine, adapter, runnable example with inputs, field mapping,
+generated JSON, tests and verification report. Include commands, pass/fail
 counts, skipped checks and reasons, unresolved differences, a side-by-side
 code map and integration instructions. Leave the live app unchanged.
 ```

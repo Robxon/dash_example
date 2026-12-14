@@ -1,10 +1,10 @@
-# Extract a reusable calculation engine from a legacy Dash callback · v3
+# Extract a reusable calculation engine from a legacy Dash callback · v3.1
 
 Use this brief for one application and one calculation callback at a time. If several applications are in scope, give each its own discovery notes, baseline, result mapping and acceptance decision. Start in **planning mode**. The first deliverable is an evidence-based conversion plan.
 
 **Acceptance rule.** During planning, specify the executable checks in sections 5 and 7. During implementation, supply each applicable check and its result. Mark blocked checks as unverified. A test of selected totals cannot establish full parity. Report numerical agreement, wire-format compatibility, stateful behavior and real Dash integration separately.
 
-**New in v3.** Identify an executable Python interpreter, verify external calls even when vendor modules are missing, distinguish stable identities from display labels, and test old and incompatible stored data. Treat each instruction as an acceptance test with a reproducible command or documented reason it does not apply.
+**New in v3.1.** Generate the example from an actual call, test incomplete prior snapshots, prove the tests detect unintended input changes and isolate simulated dependencies. Section 7D specifies the evidence to include in the verification report.
 
 ## 1. First message to the owner
 
@@ -127,7 +127,7 @@ Keep the access pattern `result[column_name][parameter_name]`. Merge parameters 
 
 1. Pick the authoritative table or other source that defines the column axis. Write down its exact key sequence for a real fixture and a rule for generating it for other inputs. If the columns are W1 and W2 and the rows are House and Decaf, the **only** outer keys are W1 and W2. Use inner keys such as `house_made` and `decaf_made`. Do not promote row labels to outer keys or mix rows and columns. No synthetic outer keys such as `Totals` without explicit approval.
 2. Specify the exact spelling, scalar types, units, null behavior and location of every parameter. Preserve approved historical keys. For a quantity applying to the entire run, agree on a location inside the permitted columns, such as a designated final period if the axis is chronological. Make that rule explicit, including the zero-column case. With unrelated axes, ask for a decision before merging. Do not invent a default grouping that silently changes the consumer interface.
-3. Give the owner a small complete example containing at least two columns and two row entities when available, including one run-wide quantity and a prior-state field when relevant. Record the approved example and key rules independently of the engine, preferably as a machine-readable fixture. If naming decisions are delegated, document the choices and freeze the fixture before implementing. If there is a consumer contract, use it verbatim. Validate JSON examples with a parser and check displayed values against the fixture. Avoid ellipses or invented figures in samples labelled as actual output.
+3. Give the owner a small complete planning example with at least two columns and two row entities when available. Include a run-wide quantity and a prior-state field when relevant. Label illustrative values. Freeze the approved key rules and independently sourced expected values before implementation, preferably in a machine-readable fixture. Document delegated naming decisions and honor any existing consumer contract verbatim. Keep this reference separate from the example generated during verification.
 4. Assert the exact outer key set, exact per-column inner key sets and scalar types on the unmodified output, before any normalization. Compare order separately if required. Reject unapproved extra keys, wrong axes, missing fields, nested row groups and double-encoded JSON. A successful comparison after renaming, transposition or flattening counts as numerical evidence only.
 
 | Source and code location | Column ID → output key | Row ID/index or expression → parameter | Unit and type | Null/override/retention rule | Evidence |
@@ -195,6 +195,7 @@ Use the real legacy callback in its supported environment when possible. A direc
 | Stateful paths | Load → calculate → override → change input → recalculate → switch scenario → restore. Compare every step |
 | External state | Older object versions, helper side effects, time-dependent inputs, cached versus fresh results, approved failure simulations |
 | Invalid runs | Infeasible inputs, malformed records, rejected overrides, expected exceptions, retained results after a successful run |
+| Prior snapshots | Each supported format, matching and changed scope, missing or null container, absent field, wrong type, incompatible version |
 
 Use branch analysis to add cases specific to the code. Where valid ranges are known, add reproducible seeded differential tests and interactions between inputs. Save failing inputs and seeds. A large case count does not substitute for checking every mapped parameter and distinct path.
 
@@ -233,6 +234,32 @@ Keep the verification harness independent from the candidate's tests. Include a 
 
 For each mismatch, report the smallest reproducing case, trigger sequence, exact result path, original value and type, new value and type, and first divergent calculation step. Fix the extraction and rerun the full suite. Do not change the expected result to make the test pass.
 
+### D. Evidence to include in the verification report
+
+For each applicable check below, give the case or test name, command, expected behavior and observed result. Explain any skip. If execution is blocked, leave the corresponding completion item open.
+
+**1. Reproduce the delivered JSON.** Include sanitized inputs or a deterministic input factory. Provide the working directory and a command that calls the public function and prints or saves strict JSON. Run it twice under the same conditions, capturing the second result separately. Fail on missing output, invalid JSON or a difference in keys, types or values. Compare with the frozen contract and independent legacy evidence. Check applicable identities such as row sums, period totals and capacity limits. Document any original inconsistency.
+
+Generate the delivered example from that run. Identify real helpers, recorded replies or synthetic doubles in the report, outside the result dictionary. Include any replay setup in the command. If the engine cannot run, supply only a clearly labelled planning illustration and explain what is missing. Never use the generated example as its own expected answer.
+
+**2. Check both the decision and the value for prior state.** Keep separate legacy and replacement histories. Read expected changes from original outputs, including captions when needed. Do not copy the candidate's prior-state formula into the reference test. For a new store shape the original cannot read, use the approved compatibility rules.
+
+Start from a valid previous result for each supported format. Keep current inputs valid. Change one thing at a time, including a missing container, a null container, a missing comparison field, null, the wrong type and changed scope. Test a Boolean where an integer is required. Record these observations for each case.
+
+| Prior format and change | Expected source | Engine value or exception | Adapter action | Effective stored result |
+| --- | --- | --- | --- | --- |
+| <format and field> | <legacy behavior or agreed rule> | <value or error> | <write, clear or retain> | <expected and observed> |
+
+If the agreed behavior is to calculate with a null comparison, assert a fresh write with that null field and correct current values. A swallowed exception that leaves stale values fails this check. Preserve intentional legacy rejection and retention. Avoid adding a universal fallback.
+
+**3. Prove the input checks work.** For each path, keep a reference to the exact objects passed to the function. Deep-copy them before the call. Inspect those same objects afterward, including on rejected runs. Compare with the baseline for intentional mutations and require all other data to stay unchanged. Comparing an untouched source fixture after handing the function another copy proves nothing.
+
+In a disposable test, deliberately change a nested input cell after the call and before the comparison. Assert that the same checker fails for that field. Use an equivalent mutable input if there is no table. Keep this test separate from the check for required provider mutations.
+
+**4. Isolate synthetic imports.** Prefer a disposable process for doubles. If the suite runs in one process, restore the original import path, hooks, module cache entries and modules that captured synthetic bindings, including the engine and adapter. Verify cleanup on success and failure. Run the synthetic tests alone and in the suite.
+
+Afterward, start a fresh interpreter in the documented deployment environment. Import the public entry point and run the representative case without test-only import paths, patches or injected modules. Record which provider modules actually loaded. If real dependencies are unavailable, name them and mark the real run unverified even when a replay passed.
+
 ## 8. Required planning response and handoff
 
 Before implementation, present a plan grounded in the actual files. Include:
@@ -241,7 +268,7 @@ Before implementation, present a plan grounded in the actual files. Include:
 2. Proposed engine signature, standalone call, adapter declaration, store choice and an example JSON result using real application names.
 3. Result mapping, including every retained calculation, each presentation-only omission and any unresolved collision or missing input.
 4. Ordered change list by file, side-by-side review strategy, isolation of the old callback for comparison and rollback method.
-5. Test matrix, source of independent expected results, proposed commands, required environment and exact acceptance gates.
+5. Test matrix, source of independent expected results, proposed example command and inputs, prior-state decisions, mutation checks, import isolation, required environment and acceptance gates.
 6. Open decisions, concrete blockers and session budget. Suggest additional sessions only for distinct tasks that benefit from them, such as an independent audit of the result mapping.
 
 When another session is needed, leave a concise handoff in the conversation or an authorized project note. Include the project and revision, current mode, owner decisions, approved model/effort pairs, launches used and remaining allowance, file locations, fixture provenance, commands and outcomes, unresolved differences and the next step. Do not carry approval from one application to another without explicit scope. Resume by checking the working tree and baseline for changes.
@@ -255,8 +282,10 @@ When another session is needed, leave a concise handoff in the conversation or a
 - [ ] Baseline, differential, boundary, stateful, serialization and applicable Dash integration tests have recorded results. The owner can reproduce them.
 - [ ] No unexplained differences remain in tested cases. Exceptions, skipped checks and unverified branches are listed explicitly.
 - [ ] Raw schema assertions pass independently of numerical comparisons. Direct previous-output replay, a nonzero change, a repeat and a negative control pass where applicable.
-- [ ] A clean-process command exercises the delivered entry point. The adapter registration path, test commands, scenario counts and independent reference provenance are recorded.
-- [ ] The actual runtime was located or discovery attempts were documented. Test doubles are removed after each test. The tests work in isolation and in the suite.
+- [ ] A documented command regenerates the delivered JSON from sanitized inputs. Its provenance and comparisons with the approved contract and independent reference are recorded.
+- [ ] Separate histories and incomplete snapshots for each supported format have explicit checks for write, clear or retention decisions and effective values where applicable.
+- [ ] A deliberate unintended input change fails the same checker used on the actual call arguments where mutable inputs exist.
+- [ ] Synthetic tests are isolated. A fresh interpreter runs the public entry point with real dependencies. Report runtime discovery, provider origins, adapter registration, commands and scenario counts.
 - [ ] Where applicable, service call sequences, mutations, ID versus label changes, incompatible prior snapshots and missed versus intentional no-update branches have executable evidence.
 
 Report **what matched, across which cases and environments, and what remains unverified**. Finite tests provide evidence for the cases exercised. They cannot establish universal equivalence for all possible inputs. If a baseline or real Dash environment is missing, name the gap and leave the corresponding acceptance item open.

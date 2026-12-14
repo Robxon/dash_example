@@ -4,7 +4,7 @@ Turn a calculation-heavy Plotly Dash callback into a reusable Python function an
 
 This repository is a **workflow for a coding agent**. You provide a callback, review the proposed mapping and run the generated tests. There is no converter package to install.
 
-**[Copy the agent prompt](PROMPT.md)** · [Read the extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+**[Copy the agent prompt](PROMPT.md)** · [Read the v3.1 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
 
 ## Quick start
 
@@ -27,7 +27,7 @@ If your agent works from a remote checkout, ignored local files will not be ther
 | Outputs are scattered across tables, figures, labels and stores | One dictionary contains the agreed raw values, including calculations previously embedded in plots. |
 | Checking a change requires operating the UI | Scripts and tests can call the same engine directly. |
 
-### Example result
+### Illustrative result
 
 Suppose the displayed columns are **April** and **May**. Each column has orders for two products, along with a total previously used only in a chart.
 
@@ -50,11 +50,17 @@ For example, if the original calls `apply_adjustments(book, rows, mode=mode)` an
 
 The agent proposes names that fit the application. By default, request an engine, a replacement callback, a field mapping, a standalone example, tests, and a verification report. The output folder starts out absent. The agent creates it after approval.
 
-Before accepting the result, ask four questions.
+### Verify the delivered example
+
+The report should give you a command that runs the standalone function on sanitized inputs and prints or saves its JSON. Run it from the documented directory. The result should match the supplied example, including keys and value types. The agent should also compare it with an independent legacy result. If the run used synthetic helpers, the report should say so. If execution was blocked, treat any illustrative JSON as a proposed format only.
+
+Before accepting the result, check the following.
 
 - Can I trace the calculation blocks side by side, including rounding and earlier table writes?
 - Does the raw JSON have exactly the approved columns, parameters and scalar types?
 - Does a second call work when it receives the first call's actual JSON, including after an edit, an invalid run and a reset?
+- With incomplete previous data, does the adapter write or retain the result exactly as agreed?
+- Can the tests detect an unexpected edit to a caller's input table? Can the engine run in a fresh process without test doubles when the real dependencies are installed?
 - Which checks used the real app and dependencies, which used recorded or synthetic replies, and which are still open?
 
 The one-output adapter stops writing the old tables, charts and notices. Inventory their consumers and any feedback paths before replacing the old registration. Display callbacks and CSV export are separate work.
