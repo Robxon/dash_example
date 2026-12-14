@@ -1,10 +1,10 @@
-# Extract a reusable calculation engine from a legacy Dash callback · v3.3
+# Extract a reusable calculation engine from a legacy Dash callback · v3.4
 
 Use this brief for one application and one calculation callback at a time. If several applications are in scope, give each its own discovery notes, baseline, result mapping and acceptance decision. Start in **planning mode**. The first deliverable is an evidence-based conversion plan.
 
 **Acceptance rule.** During planning, specify the executable checks in sections 5 and 7. During implementation, supply each applicable check and its result. Mark blocked checks as unverified. A test of selected totals cannot establish full parity. Report numerical agreement, wire-format compatibility, stateful behavior and real Dash integration separately.
 
-**New in v3.3.** Choose the engine schema and store format separately. Apply [STORE_CONTRACT.md](STORE_CONTRACT.md) during planning, implementation and review. Preserve trigger behavior as described in section 6.
+**New in v3.4.** Structural similarity is an acceptance criterion. Preserve spaghetti code and keep the original calculation visible in one function. Follow section 6 for the two-file default and the side-by-side comparison. Choose the engine schema and store format separately under [STORE_CONTRACT.md](STORE_CONTRACT.md).
 
 ## 1. First message to the owner
 
@@ -154,6 +154,25 @@ Propose `events-v1` if flat mode loses a needed event or context. Keep the wrapp
 
 ## 6. Plan the smallest reviewable extraction
 
+**If the original callback contains spaghetti code, preserve the spaghetti code.** The purpose of this task is faithful extraction. Refactoring, optimization and architectural improvements belong to a separate subsequent task, after equivalence has been established.
+
+The owner should be able to open the original callback beside the extracted function and follow the same sequence without chasing new imports. Preserve exact behavior and numerical results. Within those constraints, minimize structural change. When a boundary forces an edit, change only the affected lines and record the reason. Never retain a Dash dependency in the engine for visual similarity.
+
+### Production layout
+
+Use the configured filenames. Default to two generated production files.
+
+| File | Responsibilities |
+| --- | --- |
+| `engine.py` | Keep one main calculation function. Preserve inline trigger decisions, validation, prior-state handling, working tables and calculations in source order. Prepare the column dictionary there, including values needed for subsequent calls. Keep the public Python return contract unchanged. |
+| `callbacks.py` | Preserve registration and signature. Capture the necessary Dash facts faithfully, call the engine once, translate skip/error signals and publish the approved store shape. Keep any necessary wire wrapping small. Never re-evaluate the calculation's branch, cache eligibility or pricing rules here. |
+
+Keep the original external helpers external, including missing providers. Preserve import paths, aliases and call sites. Preserve existing local functions where they occur. Do not split inline code into new functions, classes, nested helpers, validators or modules such as `store.py` for tidiness. Avoid new dependencies for logic already expressed by the source. Keep tests, fixtures, examples, reports and documentation separate from production code.
+
+If a genuinely necessary boundary cannot fit that layout, identify the exact source block, the constraint, the smallest proposed exception and its effect on reviewability in the plan. For example, an approved event envelope may need facts the public flat return cannot carry. Propose a single execution path that exposes those facts without recomputing decisions or changing the public schema. Obtain approval for the specific exception before implementing it. A reference example's file layout alone is insufficient justification.
+
+### Mechanical extraction
+
 1. **Freeze the baseline.** Identify the unmodified source revision, preserve local edits and capture representative legacy runs before any conversion. Keep reference outputs independent of the new code.
 2. **Move the body mechanically first.** Keep the original argument names and order as far as practical, helper calls, local variables, comments, loops, table-shaped working records, conditionals, arithmetic and statement order. Preserve code block boundaries so a reviewer can align both files side by side. Avoid reformatting untouched lines.
 3. **Isolate environment dependencies.** Pass only required trigger facts, previous state and external data explicitly. Reconstruct custom objects at the same logical point. Preserve aliasing within a run while preventing inputs or other users' state from being mutated across calls. Extract business logic from UI-dependent helpers only where necessary.
@@ -162,6 +181,22 @@ Propose `events-v1` if flat mode loses a needed event or context. Keep the wrapp
 6. **Keep the changes reviewable.** Separate baseline tests, mechanical extraction, result mapping and Dash wiring into distinct diffs or review sections. Provide an old-block → new-block map with file, symbol, line range and reason for each substantive difference. Defer cleanup until parity is established.
 
 Preserve source-level structure even when a shorter equivalent is obvious. Keep explicit loops rather than replacing them with comprehensions or aggregate helpers during extraction. Where an edit is unavoidable, document the dependency it removes. Compare old/new argument handling, including schema validation and type coercion. New restrictions on formerly accepted data require an explicit compatibility decision.
+
+Keep repeated code, nested branches, early returns, exception boundaries, temporary names and intermediate writes, even when they look redundant. Preserve the relative position of a calculation removed from a chart or table expression. Avoid autoformatting the copied body. Translate each terminal branch where it occurs so readers can see which result, rejection or skip replaces each return.
+
+Mark each contiguous block of new extraction logic within the copied body with paired comments. Use a short purpose in the opening marker. Leave unchanged code unmarked. Explain small substitutions such as a context read in the code map instead of surrounding every line with comments.
+
+```python
+# === EXTRACTION ADDITION: Project the completed rows into the result ===
+result = {column: dict(rows[column]) for column in columns}
+# === END EXTRACTION ADDITION ===
+```
+
+In the verification report, compare the bodies side by side after accounting for the decorator, signature and indentation shift. Use source order in the map. Include early exits and presentation-only removals. Check the reverse direction for every new calculation, import and helper. Report **structural fidelity** separately from test results.
+
+| Original file and lines | Engine or adapter file and lines | Kept, adapted, omitted or added | Necessity or approved exception | Test or unresolved item |
+| --- | --- | --- | --- | --- |
+| <source block or absent> | <target block or absent> | <specific change> | <reason> | <case ID or question> |
 
 ### Pass trigger information explicitly
 
@@ -333,7 +368,7 @@ Before implementation, present a plan grounded in the actual files. Include:
 1. Target callback, source revision, input and state inventory, dependencies, and affected downstream readers.
 2. Proposed engine signature, standalone call, adapter declaration, trigger mapping when applicable, store choice and an example JSON result using real application names.
 3. Result mapping, including every retained calculation, each presentation-only omission and any unresolved collision or missing input.
-4. Ordered change list by file, side-by-side review strategy, isolation of the old callback for comparison and rollback method.
+4. Ordered source blocks, planned edits by file, any exceptions to the production layout or structural rules and their justification, side-by-side review strategy, isolation of the old callback for comparison and rollback method.
 5. Test matrix, source of independent expected results, proposed example command and inputs, prior-state decisions, mutation checks, import isolation, required environment and acceptance gates.
 6. Open decisions, concrete blockers and session budget. Suggest additional sessions only for distinct tasks that benefit from them, such as an independent audit of the result mapping.
 
@@ -346,7 +381,7 @@ When another session is needed, leave a concise handoff in the conversation or a
 - [ ] Original Inputs and States are preserved. The replacement callback writes only the intended `dcc.Store.data`. Removed UI behavior and affected consumers are documented.
 - [ ] Where context matters, `trigger_mapping.md` covers every path. Explicit trigger arguments reproduce original decisions in standalone and registered calls. Any unverified branch is reported directly to the owner.
 - [ ] Every original calculation has a mapped result or an explicit, reviewed reason for omission. No collisions or silent data loss remain.
-- [ ] Reviewers can locate corresponding blocks and see why each meaningful change was necessary.
+- [ ] The side-by-side map covers both directions. Repeated logic and original block order remain visible, new blocks are marked, and any departure from the two-file layout or structural rules has specific approval. Report unapproved rewrites as defects even when outputs match.
 - [ ] Baseline, differential, boundary, stateful, serialization and applicable Dash integration tests have recorded results. The owner can reproduce them.
 - [ ] No unexplained differences remain in tested cases. Exceptions, skipped checks and unverified branches are listed explicitly.
 - [ ] Raw schema assertions pass independently of numerical comparisons. Direct previous-output replay, a nonzero change, a repeat and a negative control pass where applicable.

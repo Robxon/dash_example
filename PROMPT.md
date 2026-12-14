@@ -30,7 +30,7 @@ Other constraints         = none
 Session budget            = current session only, no delegation
 
 TASK
-Read Dash-Callback-Extraction-v3.md (v3.3) and STORE_CONTRACT.md. Apply them to the
+Read Dash-Callback-Extraction-v3.md (v3.4) and STORE_CONTRACT.md. Apply them to the
 settings above. Start with a read-only plan. Use the supplied settings
 instead of asking me to repeat them. Resolve auto fields from the files.
 Ask when a material choice remains ambiguous. If I allow extra sessions,
@@ -61,10 +61,28 @@ triggers whenever needed. Never guess a trigger or require Dash in the
 engine. Keep the original callback signature and dependencies unchanged.
 Propose the trigger mapping and script examples during planning.
 
-Keep the calculation body easy to compare with the original. Preserve
-statement order, variable names, loops, helper calls, mutations, rounding
-and conditional paths. Do not optimize or fix suspected business bugs
-during extraction. Preserve values calculated inside presentation code.
+STRUCTURAL SIMILARITY IS REQUIRED
+If the original callback contains spaghetti code, preserve the spaghetti
+code. The purpose of this task is faithful extraction. Refactoring,
+optimization and architectural improvements belong to a separate subsequent
+task, after equivalence has been established.
+
+I want to open the original callback and the extracted function side by
+side and follow both from top to bottom. Start by copying the body. Preserve
+names, comments, statement order, repeated blocks, nested loops, intermediate
+tables, mutations, branch order, early exits, rounding and helper calls.
+Keep calculations embedded in presentation code at the same logical point.
+Leave suspected bugs intact and report them. Avoid unrelated formatting.
+
+Default to two generated production files. Keep the original inline logic,
+prior-state handling and result construction together in the main function
+in engine.py. Keep callbacks.py thin. Forward Dash context, call the engine
+once and translate the outcome to the approved wire format. Do not repeat
+branch decisions in the adapter. Keep existing external imports and calls.
+Do not introduce a store.py, new helper layers or extra runtime dependencies
+for convenience. If a departure is necessary, show the smallest exception
+and its reason in the plan for my approval. Tests, examples and reports are
+separate. Mark new blocks as specified in section 6 of the guide.
 
 Only the callback file is required to begin. If imported helpers are
 absent, keep the same production imports and calls. Do not invent their
@@ -76,7 +94,8 @@ Keep the source and shared templates unchanged. Write only under the
 agreed output directory after approval. Do not overwrite an existing
 conversion or publish, commit or push application material.
 
-In your plan, show the proposed signature, registration, mapping and
+In your plan, list the main source blocks in order and identify exactly
+where each must change. Show the proposed signature, registration, mapping and
 small illustrative example. Identify consumers of removed outputs and
 the expected action for each supported prior store format, including
 incomplete snapshots. List the independent baseline, the command that
@@ -91,7 +110,11 @@ Send this second message when you are ready for implementation. If your agent ha
 ```text
 I approve the plan and the agreed output contract. Implement it now within
 the agreed output directory and session budget. Preserve the original
-files and keep the provider calls intact.
+files and keep the provider calls intact. Preserve spaghetti code as agreed.
+Compare the two bodies side by side before delivery. In the verification
+report, map the original blocks in order to generated line ranges, explain
+every addition, move and omission, and report structural fidelity separately
+from numerical parity. A passing test cannot justify an unapproved rewrite.
 
 Run the applicable tests in the guide. Compare raw keys, types, values,
 trigger behavior, external call order and mutations. Check the actual

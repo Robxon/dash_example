@@ -35,6 +35,13 @@ the source and approved decisions. Inspect the candidate next. Read its
 tests and verification claims last. Do not rely on the first agent's
 conclusions or use its result builder to compute expected answers.
 
+Check structural similarity independently of numerical agreement. Preserve
+spaghetti code. Align the two bodies side by side in source order. Check
+that inline logic stayed in the main function, original helpers stayed
+external and the adapter contains no repeated business decisions. Account
+for every new helper, module, moved block and omission. Report unapproved
+rewrites as defects even when every numerical test passes.
+
 Read STORE_CONTRACT.md. Derive required display fields, order, selection,
 message and publication behavior before reading store_mapping.md. Check
 the standalone result separately from the actual store wire format.
@@ -103,7 +110,8 @@ Check these details side by side.
 
 - **Arithmetic and order.** Operators, parentheses, comparison boundaries, units, constants, rounding position, coercion, null handling, default values, loop order, sorting, index offsets and intermediate reads. Look for an earlier table write moved past a later read.
 - **Helper usage.** Import path and alias, object loader, method receiver, positional and keyword arguments, omitted defaults, call order and count, skipped calls, mutations, aliasing and errors. Check for invented APIs, replacement formulas and hidden dependencies on the old callback.
-- **Structure.** Record avoidable renaming, reordered blocks and rewrites that make side-by-side review harder. Separate readability concerns from proven behavior changes. A textual diff or syntax-tree comparison can help locate changes. Neither establishes equivalence.
+- **Structure.** Compare the callback and main function top to bottom. Account for decorator, signature and indentation changes. Check local names, comments, repeated calculations, nested loops, intermediate writes, early returns, exception boundaries and the original position of arithmetic removed from UI expressions. Look for code hidden in new imports, nested helpers, validators or wrapper branches. Check paired extraction markers against actual additions. Use source order in the map. A text or syntax-tree diff can locate changes but cannot establish equivalence.
+- **Production layout.** Expect one engine module and a thin adapter unless the owner approved an exception. Inventory added runtime dependencies separately from existing helpers and test files. Verify a single execution of the calculation and no duplicate trigger, cache or business decisions in the adapter. Cite approval for each exception. An avoidable, unapproved structural rewrite violates the extraction contract even if it preserves sample values. Report a structural defect separately from any numerical defect. If justification cannot be established, log the uncertainty for manual review.
 - **Dash and JSON.** Compare dependency order, grouping, IDs, properties, options and trigger-only controls. Verify the adapter writes exactly one approved Store property. Trace every retained field to a source value. Check that removing charts, labels and tables preserved their calculations and any necessary feedback.
 - **Trigger interface.** For context-dependent code, reconcile `trigger_mapping.md` with the independent list in both directions. Check that the ordinary caller can pass the exact component ID as a required keyword when sufficient. Verify property distinctions, structured IDs, initial truthiness, event order and simultaneous triggers survive where used. Flag guessed defaults, renamed modes, lost context or hidden Dash dependencies. Check that the original callback did not gain a new Input or State.
 
@@ -148,7 +156,7 @@ Write `report.md`, the independent checks and sanitized reproductions alongside 
 
 1. **Verdict and scope.** Use the decision table below. State which cases and environments the verdict covers.
 2. **Findings by impact.** For each finding, give an ID, severity, both file and line references, smallest triggering input or event sequence, expected and actual values with types, first divergent step, consequence and suggested correction. Identify the evidence for any suspected issue.
-3. **Coverage.** Include the two-way code map, provider traces, scenario counts and independent results separately from the supplied suite. Distinguish real, recorded, synthetic and static evidence. Identify untested paths, skipped checks and reasons.
+3. **Coverage.** Report structural fidelity separately from numerical parity. Include the two-way code map, provider traces, scenario counts and independent results separately from the supplied suite. Distinguish real, recorded, synthetic and static evidence. Identify untested paths, skipped checks and reasons.
 4. **Reproduction.** List working directory, versions, commands, seeds, fixture origins, negative controls and outcomes. Explain what would resolve each remaining gap.
 
 Before deciding, reconcile the table against every changed block, assumption, unmapped field, skipped or failed check and untested path. Each must have evidence, a justified inapplicable status or an item ID. Missing dependencies are a gap when they prevent verification. Apply the first matching verdict.
