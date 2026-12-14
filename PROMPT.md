@@ -12,6 +12,10 @@ Engine module / function  = engine.py / calculate
 Adapter module            = callbacks.py
 Result store ID           = auto (reuse the intended result store if unambiguous)
 Store lifetime            = preserve existing, otherwise propose memory
+Store format              = auto (preserve existing, flat or events-v1)
+Revision ID               = auto (off unless required or approved)
+Display metadata          = auto (inventory every output and branch)
+Prior formats to support  = auto (list legacy, flat and versioned inputs)
 Application entry point   = auto
 Optional helper paths     = auto (only supplied files)
 Python environment        = auto
@@ -26,7 +30,7 @@ Other constraints         = none
 Session budget            = current session only, no delegation
 
 TASK
-Read Dash-Callback-Extraction-v3.md (v3.2) in this repository. Apply it to the
+Read Dash-Callback-Extraction-v3.md (v3.3) and STORE_CONTRACT.md. Apply them to the
 settings above. Start with a read-only plan. Use the supplied settings
 instead of asking me to repeat them. Resolve auto fields from the files.
 Ask when a material choice remains ambiguous. If I allow extra sessions,
@@ -40,6 +44,13 @@ store's data property. Return a JSON-compatible dictionary with the
 original calculation column names as outer keys and flat parameter-value
 pairs inside each column. Do not double-encode it or build charts, HTML,
 output DataTables or CSV files.
+
+Separate the engine result from the store wire format. Map every original
+display property and branch to results, metadata or an explicit gap.
+For flat mode, report every lost validation event. Propose events-v1 if
+the UI needs status, a display-safe error, retained results, ordered IDs,
+selection context or an event ID. Do not silently change existing consumers.
+Explain prior-state validation, migration, scope changes and rollback.
 
 Trace ctx and callback_context reads, including those in helpers. If the
 ID suffices, use a required keyword-only triggered_id in the engine.
@@ -87,6 +98,13 @@ trigger behavior, external call order and mutations. Check the actual
 arguments passed to each call. Prove the check catches a deliberate
 unexpected edit to a nested input in a disposable test.
 
+Deliver store_mapping.md and paired original UI and producer fixtures.
+Check the engine result and actual serialized store separately. Test
+damaged history, initial and repeated rejections, different messages,
+unchanged repeat, repair, retained metadata and optional revision behavior.
+Prove that a rejected attempt never becomes the next valid baseline.
+Document alert handling, missing events and any required consumer migration.
+
 For context-dependent callbacks, deliver trigger_mapping.md beside the
 engine with runnable calls, branch rules, store decisions and test IDs.
 Replay identical ordinary arguments with different trigger facts through
@@ -124,6 +142,8 @@ so the independent reviewer can establish expectations first.
 Open [REVIEW.md](REVIEW.md) and paste its prompt into a **fresh session** with access to the same files. Transfer the paths and approved decisions from the handoff. Leave the extraction agent's verdict and test results for the reviewer to inspect after its own comparison. The review writes to `review/` and leaves `input/` and `output/` unchanged.
 
 ## Optional settings
+
+- Use `events-v1` when the owner approves a versioned store. Set `Revision ID = on` for a fresh identifier on each publication. Leave it off to omit the key. Neither option changes the standalone return value. See [STORE_CONTRACT.md](STORE_CONTRACT.md).
 
 - For a method or a nested callback, give its qualified name and a distinctive component ID.
 - For multiple apps, choose a separate folder per run, such as `input/booking/` and `output/booking/`. Update the **callback file** path too. All paths are relative to the repository root.

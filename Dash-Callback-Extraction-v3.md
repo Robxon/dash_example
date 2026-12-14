@@ -1,10 +1,10 @@
-# Extract a reusable calculation engine from a legacy Dash callback · v3.2
+# Extract a reusable calculation engine from a legacy Dash callback · v3.3
 
 Use this brief for one application and one calculation callback at a time. If several applications are in scope, give each its own discovery notes, baseline, result mapping and acceptance decision. Start in **planning mode**. The first deliverable is an evidence-based conversion plan.
 
 **Acceptance rule.** During planning, specify the executable checks in sections 5 and 7. During implementation, supply each applicable check and its result. Mark blocked checks as unverified. A test of selected totals cannot establish full parity. Report numerical agreement, wire-format compatibility, stateful behavior and real Dash integration separately.
 
-**New in v3.2.** When a calculation depends on Dash context, pass the trigger explicitly to the Python function. Section 6 shows the interface and the required `trigger_mapping.md`. Section 7 covers replay and verification.
+**New in v3.3.** Choose the engine schema and store format separately. Apply [STORE_CONTRACT.md](STORE_CONTRACT.md) during planning, implementation and review. Preserve trigger behavior as described in section 6.
 
 ## 1. First message to the owner
 
@@ -32,8 +32,9 @@ The owner wants to keep the current controls and use the same calculation code f
 3. One complete JSON-compatible result dictionary. Its outer keys are the original calculation column names. Each inner dictionary maps parameter names to calculated values.
 4. An auditable comparison with the original implementation, including executable tests and a record of what was actually verified.
 5. For context-dependent callbacks, a `trigger_mapping.md` in the agreed output directory with exact Python arguments, branch behavior and test evidence.
+6. A `store_mapping.md` covering wire format, publication behavior, display dependencies, prior-state handling and paired reference fixtures.
 
-The engine returns data in memory. Keep file I/O, CSV export, new visualizations, output table components, CSS, HTML and presentation callbacks outside this task. Retain the editable input components and any internal records needed for the calculations. Serialize to JSON text only at a boundary that requires text. Return the dictionary directly to Dash.
+The engine returns data in memory. Keep file I/O, CSV export, new visualizations, output table components, CSS, HTML and presentation callbacks outside this task. Retain the editable input components and any internal records needed for the calculations. Return the approved flat or versioned store object directly to Dash without JSON text encoding.
 
 **Fidelity and reviewability come first.** Preserve existing behavior, including surprising behavior, until the owner explicitly approves a change. Document suspected bugs separately. Do not combine extraction with optimization, vectorization, renaming campaigns, framework upgrades or business-rule fixes.
 
@@ -50,6 +51,7 @@ Fill from the repository and owner-provided evidence. Ask only for unresolved fa
 | Existing data | <store IDs>, <object class and serializer>, <sample inputs>, <authorized test data> |
 | Scope | <target callback>, <related writers/readers>, <other callbacks to leave alone> |
 | Destination | <engine module and function>, <replacement callback>, <result store ID and storage type> |
+| Store protocol | <flat, events-v1 or existing custom>, <revision policy>, <previous versions>, <metadata, validation events and consumers> |
 | Output meaning | <column identifier policy>, <parameter naming>, <run-wide values>, <missing and retained values> |
 | Baseline | <trusted revision>, <representative cases>, <expected outputs>, <known anomalies> |
 | Validation | <required scenarios>, <definition of equality>, <integration environment>, <owner acceptance criteria> |
@@ -106,7 +108,7 @@ If the exact input contract, one-output rule and previous UI feedback loop canno
 
 ## 5. Agree on the result contract before moving code
 
-Use this shape by default. The names and values below are illustrative.
+The following is the engine dictionary. In flat mode it is also the store payload. In events-v1 validate the wrapper independently and apply the column rules only to a non-null `results`. The names and values below are illustrative.
 
 ```json
 {
@@ -144,6 +146,12 @@ Keep the access pattern `result[column_name][parameter_name]`. Merge parameters 
 - Preserve raw numerical precision and every business-relevant rounding step. Distinguish zero, false, null, empty string, absent key and unchanged value. Define conversions for Decimal, dates, NumPy/Pandas values, NaN and infinity. Require strict JSON, for example `json.dumps(result, allow_nan=False)`. Avoid blanket `default=str`, filling missing values with zero, or converting all numbers to floats.
 - Define whether results represent a complete snapshot or an update. Default to a complete snapshot after each successful calculation. For retained fields, identify an explicit previous-state source. A skipped or invalid run must follow the agreed legacy behavior and must not silently replace good values with fabricated ones.
 
+### Preserve what downstream renderers need
+
+For each UI property and branch trace the exact data, label, order, precision, selected item, retained value and publication needed to reconstruct it. Include UI-only events, errors and state read indirectly by helpers. Record the paths or static source in `store_mapping.md`. Find two events with the same snapshot but different required displays. A skipped publication cannot signal a fresh alert. Report the conflict even when every numerical test passes.
+
+Propose `events-v1` if flat mode loses a needed event or context. Keep the wrapper in the adapter. Validate supported prior formats at the boundary, then supply the engine only its expected prior data. Never copy rejected control values into retained display metadata. Generate a fresh revision per publication only when enabled. Do not wrap genuine skips. Keep the original error text when safe, including its clearing rule. Do not catch new exceptions to disguise calculation defects. Propose a separate decision for an unsupported prior-state source, partial clear or reset.
+
 ## 6. Plan the smallest reviewable extraction
 
 1. **Freeze the baseline.** Identify the unmodified source revision, preserve local edits and capture representative legacy runs before any conversion. Keep reference outputs independent of the new code.
@@ -172,7 +180,9 @@ Use the smallest representation that preserves the source behavior. If no trigge
 
 Keep the original branch order and comparisons in the engine. A callback that intentionally reads only the first trigger must keep doing so. Never infer the cause from a nonzero click count, changed values or the order of declared Inputs. Never substitute invented modes or a default button. Distinguish an omitted keyword from explicitly supplying the initial value. Preserve unexpected-event behavior and translate skips to `PreventUpdate` or `no_update` at the Dash boundary as appropriate. Do not turn a skipped write into a JSON null.
 
-### Example with a single component ID
+### Flat-mode example with a single component ID
+
+For versioned publication, see the [adapter example](example/adapter.py). Its caller supplies the explicit trigger and previous value. Follow the actual application's retention and validation policy.
 
 This illustrative calculation adds a manual adjustment only on a button click. Keep the actual application's logic and IDs when extracting. Here the click count itself does not affect the calculation.
 
@@ -261,7 +271,9 @@ for event in [load, edit_one_cell, repeat, invalid, repair, change_scope]:
     update = new_step(deepcopy(event), incoming)
     if update is not NO_UPDATE:
         new_state = json.loads(json.dumps(update, allow_nan=False))
-    check_raw_contract(new_state, event)
+    check_wire_contract(new_state, event)
+    # Validate a non-null calculation separately from the publication wrapper.
+    check_result_if_present(new_state, event)
     compare_with_legacy(old_state, new_state, event)
 ```
 
@@ -283,6 +295,10 @@ Check real dispatch with the correct changed properties. If that is blocked, run
 Keep the verification harness independent from the candidate's tests. Include a held-out set of input combinations, edited cells, branch thresholds, prior snapshots, empty values and unusual but historically accepted inputs. Report the seed, checks attempted, passes, failures and skips for each family. Record whether discrepancies affect the supported UI, valid programmatic inputs or malformed legacy data. Test registration even when Dash is unavailable, clearly labelling it as a static or stand-in check. If dependencies are shared with the legacy project, include an exact clean-process import command and prove the engine works without any test-only path manipulations.
 
 For each mismatch, report the smallest reproducing case, trigger sequence, exact result path, original value and type, new value and type, and first divergent calculation step. Fix the extraction and rerun the full suite. Do not change the expected result to make the test pass.
+
+### Store publication checks
+
+Use the replay matrix in [STORE_CONTRACT.md](STORE_CONTRACT.md). Test the unchanged standalone dictionary, real adapter and consumers separately. On a versioned rejection expect an error publication with identical prior results and display metadata. This differs from a retained flat store. Test the first failure without a baseline, repeated and identical errors, recovery, actual resets, unknown versions and an optional ID that changes even when numbers do not. Prove the tests catch a dropped error publication and an invalid history projection. Report the full consumer migration plan and any signal that cannot be reproduced.
 
 ### D. Evidence to include in the verification report
 
@@ -326,6 +342,7 @@ When another session is needed, leave a concise handoff in the conversation or a
 ## 9. Completion criteria after implementation
 
 - [ ] One ordinary Python function returns the agreed column → parameter → value dictionary. A standalone example works with representative inputs.
+- [ ] Every original display dependency and event has an explicit source or recorded gap. The engine and store schemas are separately verified. Rejection, repair, migration and revision tests pass where applicable.
 - [ ] Original Inputs and States are preserved. The replacement callback writes only the intended `dcc.Store.data`. Removed UI behavior and affected consumers are documented.
 - [ ] Where context matters, `trigger_mapping.md` covers every path. Explicit trigger arguments reproduce original decisions in standalone and registered calls. Any unverified branch is reported directly to the owner.
 - [ ] Every original calculation has a mapped result or an explicit, reviewed reason for omission. No collisions or silent data loss remain.

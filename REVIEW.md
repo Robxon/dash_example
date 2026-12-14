@@ -25,6 +25,8 @@ Helpers, layout, traces  = auto (only supplied files)
 Python environment       = auto
 Review directory         = review/ (create a new subfolder per run)
 Session budget           = this session only, no delegation
+Approved store format    = auto (use the approved contract and consumer evidence)
+Expected revisions       = auto (inspect the agreed ID policy)
 
 Read REVIEW.md in this repository and carry out its reviewer procedure
 now. Independently test the extraction, including small changes to code,
@@ -32,6 +34,12 @@ helper usage, data flow, JSON and state. First record expectations from
 the source and approved decisions. Inspect the candidate next. Read its
 tests and verification claims last. Do not rely on the first agent's
 conclusions or use its result builder to compute expected answers.
+
+Read STORE_CONTRACT.md. Derive required display fields, order, selection,
+message and publication behavior before reading store_mapping.md. Check
+the standalone result separately from the actual store wire format.
+Test prior-format validation, error delivery, retained metadata, recovery
+and optional revisions. A missing event blocks compatibility.
 
 Derive all trigger paths from the original before consulting any generated
 trigger_mapping.md. Test the same values with different events, including
@@ -112,7 +120,9 @@ Build your own checks under the review folder. Compute expected results from the
 | Baseline and branches | Default case, each reachable mode and early return, threshold values, zero and empty inputs, rounding ties, invalid edits and seeded variations. Record the seed and uncovered branches. |
 | Trigger replay | Hold all ordinary values and prior state fixed. Vary only the event. Compare original and adapter dispatch with the equivalent standalone call for each path. Check values, skipped helpers and write, clear or retain decisions. Test omission versus explicit initial values, repeated events, same-component properties, simultaneous changes and unknown IDs as applicable. |
 | Table dependencies | Change one cell. Verify affected and unaffected rows, other tables, totals, later periods and chart-only values. Test reordered rows, labels versus IDs and duplicate keys where applicable. |
-| Raw JSON | Check exact outer columns and flat inner keys, scalar types, values, missing fields, extras and meaningful ordering before normalization. Distinguish false, zero, null and absent. Require strict JSON round-trip and independently reconcile totals. |
+| Engine result | Check exact outer columns and flat inner keys, scalar types, values, missing fields, extras and meaningful ordering before normalization. Distinguish false, zero, null and absent. Require strict JSON round-trip and independently reconcile totals. |
+| Store wire format | Verify the actual producer response against [the agreed protocol](STORE_CONTRACT.md). Validate the wrapper before accessing results. Check all metadata against the original display sources. Reject unknown versions, silent mode changes and ambiguous history. |
+| Error delivery | Test rejection before first success, two different errors, an identical error and repair. Assert the exact message and subsequent clear, retained results and metadata, fresh revisions if enabled and unchanged baseline across failures. Test a genuine skip separately. |
 | Helpers and mutations | Trace argument values before calls, identity relationships, call sequence, returned values, mutations and exceptions. Compare the actual objects passed in with pre-call copies on success and rejection. Preserve intended mutations. |
 | Previous results | Feed each implementation its own complete prior result through its real storage format. Run load, a nonzero edit, repeat, invalid input, recovery and scope change. Check the write, clear or retain decision and effective state after every event. |
 | Damaged snapshots | For each supported format, vary missing, null and wrong-type containers and fields, stale versions and scope. Check whether valid current inputs still produce the agreed result. Use the approved rules for formats unknown to the original. |
@@ -123,6 +133,8 @@ When helpers are absent, compare the visible call sites and use supplied transcr
 **Prove that the checks can fail.** In a disposable copy, introduce one plausible small regression in a covered calculation, such as a changed boundary, rounding step or helper argument. Run the same case before and after the change. Verify the check fails for the intended reason and passes again with the original candidate. A syntax error or import failure does not count. Also test a corrupted result field, unintended input mutation and broken prior-state comparison where applicable. Record undetected changes as test gaps. Keep deliberate failures separate from candidate failures.
 
 For context-dependent callbacks, deliberately misroute one event in a disposable copy. Verify a branch-specific check detects it. Record every missing mapping, untested path or blocked dispatch check in **Manual checks required**. Passing the ordinary numerical cases cannot close these items.
+
+Derive the alert and effective UI expectations from original responses. Check every consumer for migration and stored old formats. In disposable copies drop one necessary error write and corrupt a previous-state field. Verify that each causes the corresponding independent assertion to fail. If previous-state retention requires an undeclared State or a published error cannot reach its consumer, keep the item open or report a confirmed defect.
 
 ### 4. Check the first session's claims last
 

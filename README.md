@@ -4,7 +4,20 @@ Turn a calculation-heavy Plotly Dash callback into a reusable Python function an
 
 This repository is a **workflow for a coding agent**. You provide a callback, review the proposed mapping and run the generated tests. There is no converter package to install.
 
-**[Copy the extraction prompt](PROMPT.md)** · **[Copy the independent review prompt](REVIEW.md)** · [Read the v3.2 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+**[Copy the extraction prompt](PROMPT.md)** · **[Copy the independent review prompt](REVIEW.md)** · [Read the v3.3 extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+
+## Choose what the store publishes
+
+The Python function always returns the same flat, column-oriented dictionary. Choose the transport separately in [PROMPT.md](PROMPT.md).
+
+| Store format | When to use it | Reader access |
+| --- | --- | --- |
+| `flat` | Preserve the existing result contract. A skipped write cannot signal a new error to a reader. | `snapshot["May"]["rush_orders"]` |
+| `events-v1` | The UI must see validation messages, retained results, display metadata or distinct repeated events. | `snapshot["results"]["May"]["rush_orders"]` after validating status and payload |
+
+Both use one Store output. Choose `auto` to have the agent inspect your current consumers and propose a mode. Read [the store contract](STORE_CONTRACT.md) before approving a migration. The optional revision is an event ID, with no promise of delivery order. The standalone [reference helper](example/store_contract.py) and [tests](example/test_store_contract.py) use the Python standard library. Run `python -m unittest discover -s example -v` from the repository root.
+
+Run `python example/adapter.py` for a standalone [producer example](example/adapter.py) with two rejections and a repair. Its policy for damaged history is specific to the example. Choose the policy for your own application during planning.
 
 ## Quick start
 
@@ -47,7 +60,7 @@ Suppose the displayed columns are **April** and **May**. Each column has orders 
 }
 ```
 
-In Python, `result["May"]["rush_orders"]` returns `9`. Return the dictionary directly from the adapter. Dash performs the JSON serialization. Decide where run-wide values belong during planning. If labels can change, keep stable IDs inside the result for use on the next call.
+In Python, `result["May"]["rush_orders"]` returns `9`. The adapter publishes it directly in flat mode or inside the approved event in events-v1. Dash performs JSON serialization. Decide where run-wide values belong during planning. If labels can change, keep stable IDs inside the result for use on the next call.
 
 ### Calling a function that depends on Dash context
 
@@ -80,7 +93,8 @@ The report should give you a command that runs the standalone function on saniti
 Before accepting the result, check the following.
 
 - Can I trace the calculation blocks side by side, including rounding and earlier table writes?
-- Does the raw JSON have exactly the approved columns, parameters and scalar types?
+- Do the engine result and the store payload each match their approved schemas? Does `store_mapping.md` account for every visualization input, error and retained value?
+- After an initial rejection, two consecutive errors and repair, are the displayed message, last valid results, matching metadata and optional revisions correct?
 - Does a second call work when it receives the first call's actual JSON, including after an edit, an invalid run and a reset?
 - With incomplete previous data, does the adapter write or retain the result exactly as agreed?
 - Can the tests detect an unexpected edit to a caller's input table? Can the engine run in a fresh process without test doubles when the real dependencies are installed?
