@@ -1,0 +1,262 @@
+# Extract a reusable calculation engine from a legacy Dash callback · v3
+
+Use this brief for one application and one calculation callback at a time. If several applications are in scope, give each its own discovery notes, baseline, result mapping and acceptance decision. Start in **planning mode**. The first deliverable is an evidence-based conversion plan.
+
+**Acceptance rule.** During planning, specify the executable checks in sections 5 and 7. During implementation, supply each applicable check and its result. Mark blocked checks as unverified. A test of selected totals cannot establish full parity. Report numerical agreement, wire-format compatibility, stateful behavior and real Dash integration separately.
+
+**New in v3.** Identify an executable Python interpreter, verify external calls even when vendor modules are missing, distinguish stable identities from display labels, and test old and incompatible stored data. Treat each instruction as an acceptance test with a reproducible command or documented reason it does not apply.
+
+## 1. First message to the owner
+
+Ask about the session budget before launching any additional agent, model, reviewer or parallel session. This brief applies to the current session and any authorized continuation. It does not itself authorize delegation.
+
+> **Which session budget should I use for this application?**
+>
+> - **Current session only** — no additional sessions.
+> - **Additional sessions allowed** — please specify the allowed model and reasoning-effort pairs, maximum total number of additional sessions, maximum running at once, and any time, token or spending limit. Should I ask again before each launch?
+>
+> **Which application and callback should I inspect?** Please point me to the project or repository, branch or version if relevant, and callback file, function name or a distinctive component ID. If you have an example scenario with trusted results, please point me to it too.
+
+Use any information the owner already supplied. If the environment can list available models and effort levels, offer the real choices. Never invent availability, pricing or the ability to enforce a cap. Approval of one model/effort pair does not approve other combinations. A limit is a ceiling, not a target. If approval is missing or unclear, continue alone with permitted planning work. Do not start a helper to discover which helpers are allowed.
+
+Count launches, retries and continuations against the agreed limits. No nested delegation. If a requested limit cannot be monitored, disclose that before launching additional work and stay in the current session until resolved. If no session-launch capability exists, produce a plan executable by a single agent. Carry forward only documented permissions within their original scope. Ask again if the scope or allowance is unclear.
+
+## 2. Situation and target
+
+Assume a working Plotly Dash application with a large calculation callback, often in `callbacks.py`. Its inputs may include serialized custom Python objects in `dcc.Store`, editable DataTable records, dropdowns, checklists, buttons, previous results and hidden state. It may read and rewrite cells in several passes, mix calls to other modules with inline calculations, and use one table's results to compute another. Some numbers may exist only inside chart traces, annotations, formatted text or a final return expression.
+
+The owner wants to keep the current controls and use the same calculation code from Dash and ordinary Python. Deliver, once implementation is authorized:
+
+1. A reusable function with explicit arguments, callable without starting Dash, creating a layout, or importing the callback module.
+2. A thin replacement callback with **the same Inputs and States** and exactly **one Output**, the approved `dcc.Store.data`.
+3. One complete JSON-compatible result dictionary. Its outer keys are the original calculation column names. Each inner dictionary maps parameter names to calculated values.
+4. An auditable comparison with the original implementation, including executable tests and a record of what was actually verified.
+
+The engine returns data in memory. Keep file I/O, CSV export, new visualizations, output table components, CSS, HTML and presentation callbacks outside this task. Retain the editable input components and any internal records needed for the calculations. Serialize to JSON text only at a boundary that requires text. Return the dictionary directly to Dash.
+
+**Fidelity and reviewability come first.** Preserve existing behavior, including surprising behavior, until the owner explicitly approves a change. Document suspected bugs separately. Do not combine extraction with optimization, vectorization, renaming campaigns, framework upgrades or business-rule fixes.
+
+## 3. Application worksheet
+
+Fill from the repository and owner-provided evidence. Ask only for unresolved facts that affect correctness or scope. Treat angle brackets as placeholders. Never guess a project path, object class or fixture.
+
+| Item | Record for this application |
+| --- | --- |
+| Source | <project root>, <branch/commit or snapshot>, <local changes to preserve> |
+| Registration | <entry point>, <callback module and function>, <layout or page>, <registration mechanism> |
+| Runtime | <Python and dependency versions>, <environment>, <existing run/test commands> |
+| Existing data | <store IDs>, <object class and serializer>, <sample inputs>, <authorized test data> |
+| Scope | <target callback>, <related writers/readers>, <other callbacks to leave alone> |
+| Destination | <engine module and function>, <replacement callback>, <result store ID and storage type> |
+| Output meaning | <column identifier policy>, <parameter naming>, <run-wide values>, <missing and retained values> |
+| Baseline | <trusted revision>, <representative cases>, <expected outputs>, <known anomalies> |
+| Validation | <required scenarios>, <definition of equality>, <integration environment>, <owner acceptance criteria> |
+| Session limits | <allowed model/effort pairs>, <total/concurrent limits>, <remaining allowance>, <approval scope> |
+
+During planning, inspect the project read-only. Do not edit the app, switch branches, install dependencies, invoke calculations with external side effects or launch unapproved sessions. If planning mode forbids execution, propose exact commands for later. End planning with the plan and open decisions. Continue to implementation only when the owner authorizes it and the active mode permits edits.
+
+### Runtime check at the start of implementation
+
+Before saying Python is unavailable, inspect the documented project environment, local virtual environment and installed interpreter paths. On Windows, an inaccessible WindowsApps launcher can coexist with a working interpreter. Use read-only discovery in permitted installation directories. For example, try the project virtual environment, then inspect these locations in PowerShell.
+
+```powershell
+Get-Command python, py, pip -All -ErrorAction SilentlyContinue
+Get-ChildItem -Path '.\.venv\Scripts\python.exe', "$HOME\AppData\Local\Python\pythoncore-*\python.exe", "$HOME\AppData\Local\Programs\Python\Python*\python.exe" -ErrorAction SilentlyContinue
+```
+
+Invoke a verified compatible interpreter by absolute path with the PowerShell call operator. Record its version, working directory and test invocation. A missing Dash installation blocks live integration tests, but may still allow syntax checks, standalone imports and offline differential tests. Do not relax permissions, install unapproved dependencies or pretend a mock was a real service.
+
+## 4. Discover the real calculation boundary
+
+### A. Inventory the callback contract
+
+Find the actual registration, including factories, decorators, wrappers, grouped arguments, pattern-matching IDs and clientside dependencies. Record each dependency in its original order.
+
+| Kind and position | Component ID and property | Python argument | Shape, type and default | Role and branches using it |
+| --- | --- | --- | --- | --- |
+| <Input or State, index> | <ID.property> | <name> | <records, number, serialized object, etc.> | <math, trigger only, previous state, etc.> |
+
+Record initial-call behavior, `prevent_initial_call`, optional arguments, trigger metadata, background execution, cancellation, progress, running outputs, partial updates and all early returns. Inspect `ctx`, `callback_context`, `set_props`, `PreventUpdate`, `no_update` and `Patch`. A trigger can change the calculation even if its raw argument is never read. Take special care with multiple simultaneous triggers and dynamically matched components.
+
+### B. Trace the calculations in execution order
+
+- Follow the stored object's real deserializer, nested types, methods, caches and mutations. Identify browser-visible versus server-only state. Reuse the supported loader and validate untrusted data. Do not unpickle untrusted browser payloads.
+- Follow imports and helpers far enough to identify hidden reads and writes, aliasing, mutable globals, caches, data sources, current time, random values, environment flags and version-sensitive behavior. Record where shared inputs are mutated in place.
+- Map row and column identifiers, positional indexes, totals rows, sorting, filtering, hidden columns, dynamically inserted rows, overrides and dependencies across tables. Distinguish current in-memory values from values left over from a previous callback.
+- Mark the precise order of passes, rounding, coercion, unit conversion, null handling, fallbacks and iterative stopping conditions. Trace at least one cell through a later table and into a final output.
+- Examine every output and return branch. Recover calculations embedded in plots, traces, custom data, annotations, conditional styling, warnings, KPIs, store updates and formatting. Separate meaningful derived values from presentation settings.
+
+### When external modules are deliberately unavailable
+
+Record each module path, alias, call site, positional and keyword arguments, ordering, conditions, return use, mutations and exceptions. Preserve the production dependency. Do not invent its formulas, add a fallback implementation or install an unrelated package. Preserve the identity of mutable objects passed across calls. Keep provider loading inside the original conditional boundary when that controls behavior.
+
+If allowed, use isolated in-memory test doubles with recorded answers. On each call compare the operation and deeply copied pre-call arguments, apply recorded mutations to the live objects, and then return the recorded value. Reject missing, extra and reordered calls. Confirm all expected calls were consumed. Test a branch that skips some or all calls. Delete a recorded mutation in a test copy and prove the check detects it. Restore all replaced modules and import hooks after every test, including failed tests.
+
+Without a second transcript, a test may use deterministic artificial answers with the same control and mutation rules for both implementations. Derive expected business results from the unmodified legacy run. Keep fabricated provider replies explicitly labelled as synthetic. Never present those results as evidence of the provider's real behavior.
+
+### C. Check whether the app can be rewired safely
+
+Map every reader and writer of the old outputs and proposed store. Check other callbacks, clientside code, downloads, persisted layouts and callbacks that feed values back into this calculation. A table used as both Input and Output may carry state essential to the next run. Removing its writer can change the next call even if the first call matches.
+
+Plan for one active writer to the destination. If the original and new callbacks need comparison, run them in isolated apps or tests. Do not register both against the same output accidentally. If a prior store changes shape, specify how the old and new snapshots are read. Preserve storage lifetime unless agreed otherwise. Check payload size and suitability for browser storage. Never put secrets or private server objects in the result.
+
+If the exact input contract, one-output rule and previous UI feedback loop cannot all coexist, show the specific conflict and propose the smallest choices for the owner. Never silently add a State, drop a trigger, introduce hidden clientside writes or claim the rest of the UI will keep updating.
+
+## 5. Agree on the result contract before moving code
+
+Use this shape by default. The names and values below are illustrative.
+
+```json
+{
+  "Scenario_A": {
+    "installed_capacity": 1000,
+    "actual_production": 900,
+    "energy_cost": 1250
+  },
+  "Scenario_B": {
+    "installed_capacity": 1200,
+    "actual_production": 1080,
+    "energy_cost": 1430
+  }
+}
+```
+
+Keep the access pattern `result[column_name][parameter_name]`. Merge parameters from different original tables when they describe the same column entity. Maintain an explicit mapping outside the returned dictionary.
+
+### Lock the output contract before extraction
+
+1. Pick the authoritative table or other source that defines the column axis. Write down its exact key sequence for a real fixture and a rule for generating it for other inputs. If the columns are W1 and W2 and the rows are House and Decaf, the **only** outer keys are W1 and W2. Use inner keys such as `house_made` and `decaf_made`. Do not promote row labels to outer keys or mix rows and columns. No synthetic outer keys such as `Totals` without explicit approval.
+2. Specify the exact spelling, scalar types, units, null behavior and location of every parameter. Preserve approved historical keys. For a quantity applying to the entire run, agree on a location inside the permitted columns, such as a designated final period if the axis is chronological. Make that rule explicit, including the zero-column case. With unrelated axes, ask for a decision before merging. Do not invent a default grouping that silently changes the consumer interface.
+3. Give the owner a small complete example containing at least two columns and two row entities when available, including one run-wide quantity and a prior-state field when relevant. Record the approved example and key rules independently of the engine, preferably as a machine-readable fixture. If naming decisions are delegated, document the choices and freeze the fixture before implementing. If there is a consumer contract, use it verbatim. Validate JSON examples with a parser and check displayed values against the fixture. Avoid ellipses or invented figures in samples labelled as actual output.
+4. Assert the exact outer key set, exact per-column inner key sets and scalar types on the unmodified output, before any normalization. Compare order separately if required. Reject unapproved extra keys, wrong axes, missing fields, nested row groups and double-encoded JSON. A successful comparison after renaming, transposition or flattening counts as numerical evidence only.
+
+| Source and code location | Column ID → output key | Row ID/index or expression → parameter | Unit and type | Null/override/retention rule | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| <table, plot, scalar or store> | <ID → name> | <source → key> | <unit/type> | <rule> | <fixture/assertion> |
+
+- Confirm whether display names and internal column IDs differ. Resolve duplicate labels, translations, dynamic columns and multi-level headers. Keep original names where unique and stable.
+- Use stable IDs to identify records across executions whenever the legacy compatibility check uses those IDs. A label used as a JSON key can change even when the underlying ID stays constant. Keep the ID as a flat parameter and test a label change, reordered JSON keys and a duplicate label. Reconcile which current label is authoritative. If the original itself exposes conflicting labels, surface the ambiguity for the owner.
+- Read previous-state fields only on the branches that need them. Match the original comparison scope, including resets, compatible old snapshots, empty stores, stale sessions and incompatible versions. A new diagnostic field must not make an otherwise valid run depend on a missing field in an unrelated old snapshot.
+- Reject key collisions before assignment. Propose meaningful prefixes for repeated parameters. Do not overwrite duplicate rows or align unrelated tables by position just because they have equal lengths.
+- Resolve global totals, warnings, unrelated axes and values without a natural column with the owner. Document any agreed convention. Do not place totals under an arbitrary column or silently lose unique outputs.
+- Preserve raw numerical precision and every business-relevant rounding step. Distinguish zero, false, null, empty string, absent key and unchanged value. Define conversions for Decimal, dates, NumPy/Pandas values, NaN and infinity. Require strict JSON, for example `json.dumps(result, allow_nan=False)`. Avoid blanket `default=str`, filling missing values with zero, or converting all numbers to floats.
+- Define whether results represent a complete snapshot or an update. Default to a complete snapshot after each successful calculation. For retained fields, identify an explicit previous-state source. A skipped or invalid run must follow the agreed legacy behavior and must not silently replace good values with fabricated ones.
+
+## 6. Plan the smallest reviewable extraction
+
+1. **Freeze the baseline.** Identify the unmodified source revision, preserve local edits and capture representative legacy runs before any conversion. Keep reference outputs independent of the new code.
+2. **Move the body mechanically first.** Keep the original argument names and order as far as practical, helper calls, local variables, comments, loops, table-shaped working records, conditionals, arithmetic and statement order. Preserve code block boundaries so a reviewer can align both files side by side. Avoid reformatting untouched lines.
+3. **Isolate environment dependencies.** Pass only required trigger facts, previous state and external data explicitly. Reconstruct custom objects at the same logical point. Preserve aliasing within a run while preventing inputs or other users' state from being mutated across calls. Extract business logic from UI-dependent helpers only where necessary.
+4. **Replace presentation at the boundary.** Keep derived numbers even when their only former consumer was a plot. Retain working tables needed by later code. Replace the old output tuple with a small, auditable mapping to the agreed dictionary. Do not create figures, output DataTables or HTML just to read back their values.
+5. **Wire the adapter.** Copy the original Input and State declarations verbatim wherever possible, including IDs, properties, grouping, ordering and registration behavior. Keep the existing function signature. Forward calculation arguments and required execution context. Omit a trigger-only argument from the engine only after proving it has no effect on any calculation. Translate framework-specific skip/error behavior in the adapter.
+6. **Keep the changes reviewable.** Separate baseline tests, mechanical extraction, result mapping and Dash wiring into distinct diffs or review sections. Provide an old-block → new-block map with file, symbol, line range and reason for each substantive difference. Defer cleanup until parity is established.
+
+Preserve source-level structure even when a shorter equivalent is obvious. Keep explicit loops rather than replacing them with comprehensions or aggregate helpers during extraction. Where an edit is unavoidable, document the dependency it removes. Compare old/new argument handling, including schema validation and type coercion. New restrictions on formerly accepted data require an explicit compatibility decision.
+
+Illustrative end state for a simple positional callback. Adapt it to the actual decorator and signature. Keep Dash imports out of the engine.
+
+```python
+# callbacks.py
+@callback(
+    Output("results-store", "data"),
+    Input("project-store", "data"),
+    Input("calculate", "n_clicks"),
+    State("assumptions", "data"),
+)
+def calculate_callback(project_data, n_clicks, assumptions):
+    return calculate(project_data=project_data, assumptions=assumptions)
+
+# An ordinary Python caller uses the same engine.
+result = calculate(project_data=project_data, assumptions=assumptions)
+value = result["Scenario_A"]["actual_production"]
+```
+
+This example assumes click count only causes execution. Never use global Dash context inside the standalone function. If multiple callers require trigger-dependent behavior, document and test the explicit context argument.
+
+## 7. Design independent tests for one-to-one behavior
+
+Plan these tests before editing. During implementation, run every applicable layer. Use sanitized fixtures and isolated test services. Keep credentials, private records and live side effects out of tests and handoffs.
+
+### A. Capture the original as the reference
+
+For each case, record a case ID, source revision, runtime versions, all Inputs and States in order, input table records and columns, serialized project, trigger facts, previous visible state and external snapshots. Capture the original raw outputs, meaningful intermediate values where needed, warnings, exceptions and whether each output was retained, cleared or updated. For partial updates, reconstruct the effective result after applying the update to the preceding state.
+
+Use the real legacy callback in its supported environment when possible. A direct function call alone cannot reproduce Dash context, serialization or client behavior. Preserve raw reference data before normalizing it. Build expected values by independently reading the legacy outputs according to the agreed mapping. Never use the new engine or its result builder to generate its own expected answers. Verify a few cells manually against the original app. Do not automatically regenerate failing fixtures.
+
+### B. Build an application-specific scenario matrix
+
+| Test family | Examples to select from the actual application |
+| --- | --- |
+| Baseline and modes | Default project, known historical project, every calculation mode, each meaningful branch and early return |
+| Triggers | Initial load, button, dropdown, table edit, reset, store update, simultaneous changes, unchanged repeat |
+| Cell dependencies | Edit one cell and trace other rows, columns, later periods, totals and series. Check unaffected cells too |
+| Shape changes | One and many columns, changed horizon, reordered or missing rows, hidden/filtered data, duplicate labels, subtotal rows |
+| Boundaries | Zero denominators, negative values if supported, exact thresholds and values on either side, rounding ties, maximums, empty and null fields |
+| Stateful paths | Load → calculate → override → change input → recalculate → switch scenario → restore. Compare every step |
+| External state | Older object versions, helper side effects, time-dependent inputs, cached versus fresh results, approved failure simulations |
+| Invalid runs | Infeasible inputs, malformed records, rejected overrides, expected exceptions, retained results after a successful run |
+
+Use branch analysis to add cases specific to the code. Where valid ranges are known, add reproducible seeded differential tests and interactions between inputs. Save failing inputs and seeds. A large case count does not substitute for checking every mapped parameter and distinct path.
+
+### C. Verify at several levels
+
+**Mandatory replay if a previous result influences any calculation.** Use the actual public entry points. Run the first valid case, round-trip the exact returned store value through strict JSON and feed that entire object back as the next State. Never build a substitute from selected fields, rename its keys in the test, or pass the old application's state to both engines. An adapter may perform a documented conversion in production. Test that adapter as shipped.
+
+```python
+# Illustrative harness. Each call accepts a fresh copy of the input controls.
+# old_step returns the complete effective legacy UI/store state after updates.
+# new_step returns exactly what the replacement writes or the framework skip marker.
+old_state = None
+new_state = None
+for event in [load, edit_one_cell, repeat, invalid, repair, change_scope]:
+    old_state = old_step(deepcopy(event), deepcopy(old_state))
+    incoming = json.loads(json.dumps(new_state, allow_nan=False))
+    update = new_step(deepcopy(event), incoming)
+    if update is not NO_UPDATE:
+        new_state = json.loads(json.dumps(update, allow_nan=False))
+    check_raw_contract(new_state, event)
+    compare_with_legacy(old_state, new_state, event)
+```
+
+Choose an edit that makes the comparison nonzero. Assert its exact sign and magnitude, then assert zero on repeat. Verify that invalid input preserves the last valid snapshot when required, that repair compares with that snapshot, and that changing an incompatible scope resets comparison. Test a genuine old-format snapshot separately for migration. Include a negative control that removes or corrupts the prior-state comparison and demonstrate that the test fails. If the app has no feedback state, document the evidence and omit this check.
+
+Replay the actual registered adapter with trigger metadata as well as the standalone function. For a partial recalculation, invalidate an input that should be ignored on this path and verify both that the operation succeeds and that the skipped external calls never occur. Test a simultaneous trigger that switches to full recalculation. For a UI-only event, record whether the original store stayed unchanged. Explain how any focus-dependent result remains tied to the last calculation. Test a previous snapshot from a different scope with optional values absent. A catch-all no-update response is a failure whenever the original wrote a fresh result.
+
+1. **Differential tests.** Give the old and new implementations independent copies of identical starting data. Reset mutable objects, caches, clocks and random sources consistently. Compare every mapped value, including totals, hidden series, overrides and previously retained fields. Exercise complete interaction sequences with each implementation consuming its own previous state.
+2. **Exact comparisons.** Compare complete key sets in both directions, types, units, shapes, missingness and raw values. In Python, check types explicitly because `True == 1`. Check order separately where it has meaning. Default to exact equality. Do not mask discrepancies by rounding, formatting, sorting or applying a tolerance. Any necessary tolerance needs an owner-approved field-specific reason and must be reported as an exception to exact parity.
+3. **Independent checks.** Hand-calculate selected cells and boundary cases. Test applicable accounting identities, carry-forward rules, capacity limits and permitted overrides. If the original violates an expected invariant, report that discrepancy separately from migration fidelity.
+4. **Standalone and serialization tests.** Import the engine in a clean Python process without starting Dash. Run representative cases twice and interleave two projects to catch leaked state. Check caller inputs for mutation. Strictly encode and decode the dictionary and verify keys, values and types. Check large integers and special values through the actual browser boundary if relevant.
+5. **Dash contract and integration tests.** Compare registered Inputs and States with the baseline, including order and grouping. Assert a single intended store output and no unintended writers. Dispatch real requests with matching trigger metadata. Compare stored data with a direct engine call. Test initial load, successive runs, retained results, validation paths and feedback behavior. Use a browser test where components, timing, storage or clientside callbacks influence the result. Label mock-only checks accurately.
+6. **Reviewer checks.** Compare the extraction side by side with the original. Account for removed lines that contained expressions, changes to helper calls and any moved rounding or branch conditions. Confirm the engine does not call the legacy callback, build presentation objects, or depend on a live application.
+
+Keep the verification harness independent from the candidate's tests. Include a held-out set of input combinations, edited cells, branch thresholds, prior snapshots, empty values and unusual but historically accepted inputs. Report the seed, checks attempted, passes, failures and skips for each family. Record whether discrepancies affect the supported UI, valid programmatic inputs or malformed legacy data. Test registration even when Dash is unavailable, clearly labelling it as a static or stand-in check. If dependencies are shared with the legacy project, include an exact clean-process import command and prove the engine works without any test-only path manipulations.
+
+For each mismatch, report the smallest reproducing case, trigger sequence, exact result path, original value and type, new value and type, and first divergent calculation step. Fix the extraction and rerun the full suite. Do not change the expected result to make the test pass.
+
+## 8. Required planning response and handoff
+
+Before implementation, present a plan grounded in the actual files. Include:
+
+1. Target callback, source revision, input and state inventory, dependencies, and affected downstream readers.
+2. Proposed engine signature, standalone call, adapter declaration, store choice and an example JSON result using real application names.
+3. Result mapping, including every retained calculation, each presentation-only omission and any unresolved collision or missing input.
+4. Ordered change list by file, side-by-side review strategy, isolation of the old callback for comparison and rollback method.
+5. Test matrix, source of independent expected results, proposed commands, required environment and exact acceptance gates.
+6. Open decisions, concrete blockers and session budget. Suggest additional sessions only for distinct tasks that benefit from them, such as an independent audit of the result mapping.
+
+When another session is needed, leave a concise handoff in the conversation or an authorized project note. Include the project and revision, current mode, owner decisions, approved model/effort pairs, launches used and remaining allowance, file locations, fixture provenance, commands and outcomes, unresolved differences and the next step. Do not carry approval from one application to another without explicit scope. Resume by checking the working tree and baseline for changes.
+
+## 9. Completion criteria after implementation
+
+- [ ] One ordinary Python function returns the agreed column → parameter → value dictionary. A standalone example works with representative inputs.
+- [ ] Original Inputs and States are preserved. The replacement callback writes only the intended `dcc.Store.data`. Removed UI behavior and affected consumers are documented.
+- [ ] Every original calculation has a mapped result or an explicit, reviewed reason for omission. No collisions or silent data loss remain.
+- [ ] Reviewers can locate corresponding blocks and see why each meaningful change was necessary.
+- [ ] Baseline, differential, boundary, stateful, serialization and applicable Dash integration tests have recorded results. The owner can reproduce them.
+- [ ] No unexplained differences remain in tested cases. Exceptions, skipped checks and unverified branches are listed explicitly.
+- [ ] Raw schema assertions pass independently of numerical comparisons. Direct previous-output replay, a nonzero change, a repeat and a negative control pass where applicable.
+- [ ] A clean-process command exercises the delivered entry point. The adapter registration path, test commands, scenario counts and independent reference provenance are recorded.
+- [ ] The actual runtime was located or discovery attempts were documented. Test doubles are removed after each test. The tests work in isolation and in the suite.
+- [ ] Where applicable, service call sequences, mutations, ID versus label changes, incompatible prior snapshots and missed versus intentional no-update branches have executable evidence.
+
+Report **what matched, across which cases and environments, and what remains unverified**. Finite tests provide evidence for the cases exercised. They cannot establish universal equivalence for all possible inputs. If a baseline or real Dash environment is missing, name the gap and leave the corresponding acceptance item open.

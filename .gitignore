@@ -1,0 +1,21 @@
+# Local source material, personal prompts and generated conversions
+/input/*
+!/input/.gitkeep
+/output/
+/brief.md
+
+# Local Python and editor state
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

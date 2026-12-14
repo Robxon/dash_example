@@ -1,0 +1,62 @@
+# Dash Callback Extractor
+
+Turn a calculation-heavy Plotly Dash callback into a reusable Python function and a thin Dash adapter. The adapter keeps the original Inputs and States and writes one JSON-compatible dictionary to `dcc.Store.data`.
+
+This repository is a **workflow for a coding agent**. You provide a callback, review the proposed mapping and run the generated tests. There is no converter package to install.
+
+**[Copy the agent prompt](PROMPT.md)** · [Read the extraction guide](Dash-Callback-Extraction-v3.md) · [Open the input folder](input/)
+
+## Quick start
+
+1. Download or clone this repository into a local workspace. Use a fresh copy or a separate output directory for each application.
+2. Put a **copy** of your callback file at `input/callbacks.py`. That is enough to start. If available, add helper modules, a layout, a dependency file or a sanitized example run. Keep package directories intact.
+3. Open [PROMPT.md](PROMPT.md). Copy the first block into your agent, fill in the callback name and change any defaults you need. If the file contains only one callback, the agent can identify it.
+4. Review the plan. Check the target function, store ID, column names, previous-state behavior and test cases. Then send the approval prompt in the same file.
+5. Inspect the generated files in `output/`. Compare the old and new results before switching registrations in your application.
+
+> **Keep application code local.** Use the input folder on your computer. Do not upload proprietary callbacks to a public fork or paste secrets into a prompt. Git ignores input files and the default output directory. That does not restrict what an agent can read, undo an existing commit or make a custom output path private. Give the agent access only to files you are authorized to share.
+
+If your agent works from a remote checkout, ignored local files will not be there. Provide them through your approved private workspace or attachment mechanism.
+
+## What changes
+
+| Before | After |
+| --- | --- |
+| A callback mixes business logic, table updates, charts and formatted text | A Python function calculates the results. A small callback handles Dash. |
+| Inputs and States supply controls, records and prior snapshots | The adapter keeps those dependencies in the same order, including trigger-only controls. |
+| Outputs are scattered across tables, figures, labels and stores | One dictionary contains the agreed raw values, including calculations previously embedded in plots. |
+| Checking a change requires operating the UI | Scripts and tests can call the same engine directly. |
+
+### Example result
+
+Suppose the displayed columns are **April** and **May**. Each column has orders for two products, along with a total previously used only in a chart.
+
+```json
+{
+  "April": {"standard_orders": 80, "rush_orders": 12, "total_orders": 92},
+  "May": {"standard_orders": 95, "rush_orders": 9, "total_orders": 104}
+}
+```
+
+In Python, `result["May"]["rush_orders"]` returns `9`. Return the dictionary directly from the adapter. Dash performs the JSON serialization. Decide where run-wide values belong during planning. If labels can change, keep stable IDs inside the result for use on the next call.
+
+### Only have callbacks.py?
+
+Leave missing dependencies missing. The agent should preserve the original imports and calls, including positional and keyword arguments, execution order, conditional branches and in-place mutations. Supplying helpers gives the agent more ways to verify behavior. It does not grant permission to rewrite those helpers.
+
+For example, if the original calls `apply_adjustments(book, rows, mode=mode)` and then reads the modified rows, the extracted function should do the same. A test double can replay known mutations. The deployed engine still needs the real dependency. Without a trusted baseline or provider, the report must identify which results remain unverified.
+
+## What to expect in the output
+
+The agent proposes names that fit the application. By default, request an engine, a replacement callback, a field mapping, a standalone example, tests, and a verification report. The output folder starts out absent. The agent creates it after approval.
+
+Before accepting the result, ask four questions.
+
+- Can I trace the calculation blocks side by side, including rounding and earlier table writes?
+- Does the raw JSON have exactly the approved columns, parameters and scalar types?
+- Does a second call work when it receives the first call's actual JSON, including after an edit, an invalid run and a reset?
+- Which checks used the real app and dependencies, which used recorded or synthetic replies, and which are still open?
+
+The one-output adapter stops writing the old tables, charts and notices. Inventory their consumers and any feedback paths before replacing the old registration. Display callbacks and CSV export are separate work.
+
+The [full guide](Dash-Callback-Extraction-v3.md) includes the project worksheet, session budget rules, extraction order, dependency audit, test matrix, handoff and acceptance criteria.

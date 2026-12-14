@@ -1,0 +1,91 @@
+# Prompt for your coding agent
+
+Copy the whole first block into the agent. Fill in the top section **in your message**. Keep the defaults if they fit. Leave unknown fields as `auto`. One callback per run.
+
+```text
+APPLICATION SETTINGS
+Source directory          = input/
+Callback file             = input/callbacks.py
+Callback function         = <name or auto if unique>
+Output directory          = output/
+Engine module / function  = engine.py / calculate
+Adapter module            = callbacks.py
+Result store ID           = auto (reuse the intended result store if unambiguous)
+Store lifetime            = preserve existing, otherwise propose memory
+Application entry point   = auto
+Optional helper paths     = auto (only supplied files)
+Python environment        = auto
+Trusted inputs / outputs  = auto (sanitized fixtures, old store or transcript if available)
+Existing test command     = auto
+Column source and labels  = auto (propose the authoritative table and exact displayed names)
+Parameter naming          = propose stable unique names
+Run-wide values           = propose locations inside approved columns
+Special modes / overrides = auto
+Other constraints         = none
+Session budget            = current session only, no delegation
+
+TASK
+Read Dash-Callback-Extraction-v3.md in this repository. Apply it to the
+settings above. Start with a read-only plan. Use the supplied settings
+instead of asking me to repeat them. Resolve auto fields from the files.
+Ask when a material choice remains ambiguous. If I allow extra sessions,
+confirm model and reasoning-effort pairs, total and concurrent limits,
+and any spending constraints before launching them.
+
+Extract the calculation logic into a reusable Python function and a thin
+Dash callback. Preserve the original callback's Inputs, States, ordering,
+grouping and relevant triggers. The only Output is the approved result
+store's data property. Return a JSON-compatible dictionary with the
+original calculation column names as outer keys and flat parameter-value
+pairs inside each column. Do not double-encode it or build charts, HTML,
+output DataTables or CSV files.
+
+Keep the calculation body easy to compare with the original. Preserve
+statement order, variable names, loops, helper calls, mutations, rounding
+and conditional paths. Do not optimize or fix suspected business bugs
+during extraction. Preserve values calculated inside presentation code.
+
+Only the callback file is required to begin. If imported helpers are
+absent, keep the same production imports and calls. Do not invent their
+formulas, create replacement modules, or install look-alike packages.
+Isolated test doubles or trace replay are allowed. Document the real
+dependencies still needed for deployment.
+
+Keep the source and shared templates unchanged. Write only under the
+agreed output directory after approval. Do not overwrite an existing
+conversion or publish, commit or push application material.
+
+In your plan, show the proposed signature, registration, mapping and
+small output example. Identify consumers of removed outputs, old-state
+compatibility, test evidence, unverified dependencies and any blockers.
+Wait for me to approve the plan before changing files.
+```
+
+## After reviewing the plan
+
+Send this second message when you are ready for implementation. If your agent has a separate planning mode, switch to a mode that allows edits first.
+
+```text
+I approve the plan and the agreed output contract. Implement it now within
+the agreed output directory and session budget. Preserve the original
+files and keep the provider calls intact.
+
+Run the applicable tests in the guide. Compare raw keys, types, values,
+trigger behavior, external call order and mutations. Where prior state
+matters, pass the entire JSON result directly into the next call and
+test invalid input, recovery and a repeat. Distinguish mocked checks
+from real Dash and provider tests. If an interpreter launcher fails,
+check for another installed compatible interpreter.
+
+Deliver the engine, adapter, standalone example, field mapping, example
+JSON, tests and verification report. Include exact commands, pass/fail
+counts, skipped checks and reasons, unresolved differences, a side-by-side
+code map and integration instructions. Leave the live app unchanged.
+```
+
+## Optional settings
+
+- For a method or a nested callback, give its qualified name and a distinctive component ID.
+- For multiple apps, choose a separate folder per run, such as `input/booking/` and `output/booking/`. Update the **callback file** path too. All paths are relative to the repository root.
+- To permit additional agents, replace the session budget with the approved model/effort pairs, maximum total and simultaneous launches, any other limits and whether each launch needs approval.
+- To save a private brief, copy this template into `input/brief.md` locally. Tell the agent to read the completed brief and the [guide](Dash-Callback-Extraction-v3.md). Leave the tracked template generic.
